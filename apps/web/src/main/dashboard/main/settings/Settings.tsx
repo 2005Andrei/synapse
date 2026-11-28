@@ -47,7 +47,7 @@ const TABS: Tab[] = [
     {
         id: "appearance",
         label: "Appearance",
-        description: "Dark or light, or as your system is set.",
+        description: "Dark, midnight or light, or as your system is set.",
         icon: Palette,
         Body: AppearanceSettings,
     },
@@ -126,7 +126,7 @@ export default function Settings({ onClose }: { onClose: () => void }) {
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="settings-title"
-                className="relative flex h-[min(720px,88vh)] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-ink/10 bg-background/95 text-foreground shadow-[0_24px_60px_-12px_rgba(0,0,0,0.65)] animate-in zoom-in-95 duration-200 sm:flex-row"
+                className="relative flex h-[min(820px,92vh)] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-ink/10 bg-background/95 text-foreground shadow-[0_24px_60px_-12px_rgba(0,0,0,0.65)] animate-in zoom-in-95 duration-200 sm:flex-row"
             >
                 <nav className="flex shrink-0 flex-col border-b border-ink/10 bg-ink/[0.02] sm:w-60 sm:border-r sm:border-b-0">
                     <div className="px-5 pt-6 pb-4">

@@ -273,6 +273,29 @@ code {
   --sidebar-ring: oklch(0.556 0 0);
 }
 
+/* Midnight: the dark theme on a deep blue-slate base instead of neutral
+   black. Sits on top of .dark (both classes are set), so only the surfaces
+   and greys change; signal and entity colours stay the same. */
+.dark.midnight {
+  --bg: oklch(0.17 0.025 262);
+  --background: oklch(0.17 0.025 262);
+  --foreground: oklch(0.96 0.01 255);
+  --card: oklch(0.215 0.03 262);
+  --popover: oklch(0.215 0.03 262);
+  --primary-foreground: oklch(0.215 0.03 262);
+  --secondary: oklch(0.27 0.03 262);
+  --muted: oklch(0.27 0.03 262);
+  --muted-foreground: oklch(0.72 0.025 258);
+  --border: oklch(0.85 0.04 255 / 12%);
+  --input: oklch(0.85 0.04 255 / 16%);
+  --ring: oklch(0.6 0.05 258);
+  --sidebar: oklch(0.2 0.03 262);
+  --sidebar-accent: oklch(0.27 0.03 262);
+  --sidebar-border: oklch(0.85 0.04 255 / 12%);
+  --ink: #e6edff;
+  --canvas-ink: 230, 237, 255;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;}

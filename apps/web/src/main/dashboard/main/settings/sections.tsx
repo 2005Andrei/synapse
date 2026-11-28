@@ -394,10 +394,11 @@ export function AppearanceSettings() {
             <Row label="Colour theme" hint="System follows your operating system.">
                 <Segmented
                     label="Colour theme"
-                    value={theme as "dark" | "light" | "system"}
+                    value={theme}
                     onChange={setTheme}
                     options={[
                         { value: "dark", label: "Dark" },
+                        { value: "midnight", label: "Midnight" },
                         { value: "light", label: "Light" },
                         { value: "system", label: "System" },
                     ]}

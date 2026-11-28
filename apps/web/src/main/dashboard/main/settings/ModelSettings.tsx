@@ -56,7 +56,7 @@ const PROVIDERS: Provider[] = [
         label: "Groq",
         hint: "Fast hosted open models. Several keys share the load.",
         model: "llama-3.3-70b-versatile",
-        models: ["llama-3.3-70b-versatile", "llama-3.1-8b-instant", "openai/gpt-oss-120b", "qwen/qwen3-32b"],
+        models: ["", "", "openai/gpt-oss-120b", ""],
         keys: "many",
         placeholder: "gsk_…",
         icon: Zap,
@@ -91,9 +91,14 @@ const small =
 export default function ModelSettings() {
     const saved = loadLlmChoice();
     const [provider, setProvider] = useState(saved?.model.split(":")[0] ?? "");
-    const [model, setModel] = useState(saved?.model.split(":").slice(1).join(":") ?? "");
+    const [model, setModel] = useState(
+        saved?.model.split(":").slice(1).join(":") ?? "",
+    );
     const [keys, setKeys] = useState<string[]>(() => {
-        const all = [...(saved?.api_keys ?? []), ...(saved?.api_key ? [saved.api_key] : [])];
+        const all = [
+            ...(saved?.api_keys ?? []),
+            ...(saved?.api_key ? [saved.api_key] : []),
+        ];
         return all.length ? [...new Set(all)] : [""];
     });
     const [note, setNote] = useState<{ text: string; error?: boolean }>();
@@ -112,8 +117,13 @@ export default function ModelSettings() {
     const choice = (): LlmChoice | null => {
         if (!provider) return null;
         const name = `${provider}:${model.trim()}`;
-        if (current.keys === "many") return { model: name, api_keys: filled.length ? filled : undefined };
-        if (current.keys === "one") return { model: name, api_key: filled[0] || undefined };
+        if (current.keys === "many")
+            return {
+                model: name,
+                api_keys: filled.length ? filled : undefined,
+            };
+        if (current.keys === "one")
+            return { model: name, api_key: filled[0] || undefined };
         return { model: name };
     };
 
@@ -125,13 +135,19 @@ export default function ModelSettings() {
             setNote({ text: "Name the model.", error: true });
         } else {
             saveLlmChoice(choice());
-            setNote({ text: "Saved. Used by the searches, reviews and chats you start from now on." });
+            setNote({
+                text: "Saved. Used by the searches, reviews and chats you start from now on.",
+            });
         }
     };
 
     const runTest = async () => {
         const c = choice();
-        if (!c || !model.trim()) return setNote({ text: "Pick a provider and a model first.", error: true });
+        if (!c || !model.trim())
+            return setNote({
+                text: "Pick a provider and a model first.",
+                error: true,
+            });
         setTest("running");
         setNote(undefined);
         try {
@@ -139,7 +155,10 @@ export default function ModelSettings() {
         } catch (error) {
             setTest(null);
             setNote({
-                text: error instanceof TypeError ? "API is not reachable." : (error as Error).message,
+                text:
+                    error instanceof TypeError
+                        ? "API is not reachable."
+                        : (error as Error).message,
                 error: true,
             });
         }
@@ -147,7 +166,7 @@ export default function ModelSettings() {
 
     return (
         <form
-            className="flex flex-col gap-7"
+            className="flex flex-1 flex-col gap-7"
             onSubmit={(e) => {
                 e.preventDefault();
                 save();
@@ -157,7 +176,11 @@ export default function ModelSettings() {
                 <h4 className="px-1 text-[11px] font-semibold uppercase tracking-[1.2px] text-foreground/50">
                     Provider
                 </h4>
-                <div role="radiogroup" aria-label="Provider" className="grid grid-cols-1 gap-2 @md:grid-cols-2">
+                <div
+                    role="radiogroup"
+                    aria-label="Provider"
+                    className="grid grid-cols-1 gap-2 @md:grid-cols-2 @3xl:grid-cols-3"
+                >
                     {PROVIDERS.map((p) => {
                         const active = p.id === provider;
                         const Icon = p.icon;
@@ -178,16 +201,24 @@ export default function ModelSettings() {
                                 <span
                                     className={cn(
                                         "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border",
-                                        active ? "border-ink/30 bg-ink text-background" : "border-ink/10 bg-ink/5 text-foreground/60",
+                                        active
+                                            ? "border-ink/30 bg-ink text-background"
+                                            : "border-ink/10 bg-ink/5 text-foreground/60",
                                     )}
                                 >
                                     <Icon className="h-4 w-4" />
                                 </span>
                                 <span className="min-w-0 pr-5">
-                                    <span className="block text-sm font-medium text-foreground/90">{p.label}</span>
-                                    <span className="mt-0.5 block text-xs leading-relaxed text-foreground/45">{p.hint}</span>
+                                    <span className="block text-sm font-medium text-foreground/90">
+                                        {p.label}
+                                    </span>
+                                    <span className="mt-0.5 block text-xs leading-relaxed text-foreground/45">
+                                        {p.hint}
+                                    </span>
                                 </span>
-                                {active && <Check className="absolute top-3 right-3 h-4 w-4 text-foreground/80" />}
+                                {active && (
+                                    <Check className="absolute top-3 right-3 h-4 w-4 text-foreground/80" />
+                                )}
                             </button>
                         );
                     })}
@@ -199,7 +230,11 @@ export default function ModelSettings() {
                     <Row
                         stacked
                         label="Model name"
-                        hint={current.model ? `Suggested: ${current.model}` : "As the provider names it."}
+                        hint={
+                            current.model
+                                ? `Suggested: ${current.model}`
+                                : "As the provider names it."
+                        }
                         htmlFor="settings-model-name"
                     >
                         <input
@@ -234,7 +269,11 @@ export default function ModelSettings() {
                     {current.keys !== "none" && (
                         <Row
                             stacked
-                            label={current.keys === "many" ? "Your API keys" : "Your API key"}
+                            label={
+                                current.keys === "many"
+                                    ? "Your API keys"
+                                    : "Your API key"
+                            }
                             hint={
                                 current.keys === "many"
                                     ? "Kept in this browser only. Each job takes the next key in turn and moves on to another when one is rate limited or refused. Empty: the server's keys, if it has any."
@@ -242,8 +281,14 @@ export default function ModelSettings() {
                             }
                         >
                             <div className="flex flex-col gap-2">
-                                {(current.keys === "many" ? keys : keys.slice(0, 1)).map((key, i) => (
-                                    <div key={i} className="flex items-center gap-2">
+                                {(current.keys === "many"
+                                    ? keys
+                                    : keys.slice(0, 1)
+                                ).map((key, i) => (
+                                    <div
+                                        key={i}
+                                        className="flex items-center gap-2"
+                                    >
                                         {current.keys === "many" && (
                                             <span className="w-5 shrink-0 text-right font-mono text-[11px] text-foreground/35">
                                                 {i + 1}
@@ -252,23 +297,39 @@ export default function ModelSettings() {
                                         <input
                                             type="password"
                                             value={key}
-                                            onChange={(e) => setKeys(keys.map((k, j) => (j === i ? e.target.value : k)))}
+                                            onChange={(e) =>
+                                                setKeys(
+                                                    keys.map((k, j) =>
+                                                        j === i
+                                                            ? e.target.value
+                                                            : k,
+                                                    ),
+                                                )
+                                            }
                                             placeholder={current.placeholder}
                                             autoComplete="off"
                                             aria-label={`API key ${i + 1}`}
                                             className={field}
                                         />
-                                        {current.keys === "many" && keys.length > 1 && (
-                                            <button
-                                                type="button"
-                                                onClick={() => setKeys(keys.filter((_, j) => j !== i))}
-                                                aria-label={`Remove key ${i + 1}`}
-                                                title="Remove this key"
-                                                className="shrink-0 cursor-pointer rounded-md p-2 text-foreground/40 hover:bg-ink/10 hover:text-coral"
-                                            >
-                                                <Trash2 className="h-3.5 w-3.5" />
-                                            </button>
-                                        )}
+                                        {current.keys === "many" &&
+                                            keys.length > 1 && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        setKeys(
+                                                            keys.filter(
+                                                                (_, j) =>
+                                                                    j !== i,
+                                                            ),
+                                                        )
+                                                    }
+                                                    aria-label={`Remove key ${i + 1}`}
+                                                    title="Remove this key"
+                                                    className="shrink-0 cursor-pointer rounded-md p-2 text-foreground/40 hover:bg-ink/10 hover:text-coral"
+                                                >
+                                                    <Trash2 className="h-3.5 w-3.5" />
+                                                </button>
+                                            )}
                                     </div>
                                 ))}
                                 {current.keys === "many" && (
@@ -276,10 +337,13 @@ export default function ModelSettings() {
                                         <button
                                             type="button"
                                             disabled={keys.length >= MAX_KEYS}
-                                            onClick={() => setKeys([...keys, ""])}
+                                            onClick={() =>
+                                                setKeys([...keys, ""])
+                                            }
                                             className={small}
                                         >
-                                            <Plus className="h-3.5 w-3.5" /> Add a key
+                                            <Plus className="h-3.5 w-3.5" /> Add
+                                            a key
                                         </button>
                                         <span className="text-[11px] text-foreground/40">
                                             {filled.length} of {MAX_KEYS}
@@ -289,53 +353,84 @@ export default function ModelSettings() {
                             </div>
                         </Row>
                     )}
-
-                    <Row
-                        stacked
-                        label="Check it works"
-                        hint="Asks the model for one word, once per key. Local models can take a minute to load."
-                    >
-                        <div className="flex flex-col gap-2">
-                            <button type="button" onClick={runTest} disabled={test === "running"} className={cn(small, "self-start")}>
-                                {test === "running" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Zap className="h-3.5 w-3.5" />}
-                                {test === "running" ? "Testing…" : "Test"}
-                            </button>
-                            {test && test !== "running" && (
-                                <ul className="m-0 flex list-none flex-col gap-1 p-0 font-mono text-[11px]">
-                                    {test.results.map((r, i) => (
-                                        <li
-                                            key={i}
-                                            className={cn(
-                                                "flex items-start gap-2 rounded-md border px-2.5 py-1.5",
-                                                r.ok ? "border-mint/30 bg-mint/5" : "border-coral/30 bg-coral/5",
-                                            )}
-                                        >
-                                            <span className={r.ok ? "text-mint" : "text-coral"}>{r.ok ? "✓" : "✕"}</span>
-                                            <span className="shrink-0 text-foreground/60">
-                                                {r.key}
-                                            </span>
-                                            <span className="min-w-0 flex-1 break-words">
-                                                {r.ok ? `replied “${r.reply}” in ${((r.ms ?? 0) / 1000).toFixed(1)} s` : r.error}
-                                            </span>
-                                        </li>
-                                    ))}
-                                </ul>
-                            )}
-                        </div>
-                    </Row>
                 </Group>
             )}
 
-            <div className="flex items-center justify-end gap-3">
-                <span aria-live="polite" className={cn("min-w-0 text-xs", note?.error ? "text-coral" : "text-foreground/50")}>
-                    {note?.text}
-                </span>
-                <button
-                    type="submit"
-                    className="shrink-0 cursor-pointer rounded-md bg-primary px-4 py-1.5 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90"
-                >
-                    Save
-                </button>
+            {/* Pinned to the bottom of the scroll area so the test results and
+                notes always show next to the buttons, without scrolling. */}
+            <div className="sticky bottom-0 z-10 -mx-8 mt-auto flex flex-col gap-3 border-t border-ink/10 bg-background/95 px-8 py-4 backdrop-blur-md">
+                {test === "running" && (
+                    <p className="text-xs text-foreground/45">
+                        Asking the model for one word, once per key. Local
+                        models can take a minute to load.
+                    </p>
+                )}
+                {test && test !== "running" && (
+                    <ul className="m-0 flex max-h-40 list-none flex-col gap-1 overflow-y-auto p-0 font-mono text-[11px] [scrollbar-width:thin]">
+                        {test.results.map((r, i) => (
+                            <li
+                                key={i}
+                                className={cn(
+                                    "flex items-start gap-2 rounded-md border px-2.5 py-1.5",
+                                    r.ok
+                                        ? "border-mint/30 bg-mint/5"
+                                        : "border-coral/30 bg-coral/5",
+                                )}
+                            >
+                                <span
+                                    className={
+                                        r.ok ? "text-mint" : "text-coral"
+                                    }
+                                >
+                                    {r.ok ? "✓" : "✕"}
+                                </span>
+                                <span className="shrink-0 text-foreground/60">
+                                    {r.key}
+                                </span>
+                                <span className="min-w-0 flex-1 break-words">
+                                    {r.ok
+                                        ? `replied “${r.reply}” in ${((r.ms ?? 0) / 1000).toFixed(1)} s`
+                                        : r.error}
+                                </span>
+                            </li>
+                        ))}
+                    </ul>
+                )}
+                <div className="flex items-center gap-3">
+                    {provider && (
+                        <button
+                            type="button"
+                            onClick={runTest}
+                            disabled={test === "running"}
+                            title="Asks the model for one word, once per key."
+                            className={small}
+                        >
+                            {test === "running" ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                                <Zap className="h-3.5 w-3.5" />
+                            )}
+                            {test === "running"
+                                ? "Testing…"
+                                : "Test connection"}
+                        </button>
+                    )}
+                    <span
+                        aria-live="polite"
+                        className={cn(
+                            "min-w-0 flex-1 text-right text-xs",
+                            note?.error ? "text-coral" : "text-foreground/50",
+                        )}
+                    >
+                        {note?.text}
+                    </span>
+                    <button
+                        type="submit"
+                        className="shrink-0 cursor-pointer rounded-md bg-primary px-4 py-1.5 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90"
+                    >
+                        Save
+                    </button>
+                </div>
             </div>
         </form>
     );

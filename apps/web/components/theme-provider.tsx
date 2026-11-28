@@ -1,6 +1,6 @@
 import * as React from "react";
 
-type Theme = "dark" | "light" | "system";
+type Theme = "dark" | "midnight" | "light" | "system";
 
 type ResolvedTheme = Exclude<Theme, "system">;
 
@@ -19,6 +19,7 @@ type ThemeProviderState = {
 const COLOR_SCHEME_QUERY = "(prefers-color-scheme: dark)";
 export const THEME_VALUES: Theme[] = [
   "dark",
+  "midnight",
   "light",
   "system",
   // "secondary-light",
@@ -121,7 +122,10 @@ export function ThemeProvider({
         if (t !== "system") root.classList.remove(t);
       });
 
-      root.classList.add(resolvedTheme);
+      // Midnight is a variant of dark: it keeps the .dark class (so `dark:`
+      // utilities and dark-only code still apply) and layers its palette on top.
+      if (resolvedTheme === "midnight") root.classList.add("dark", "midnight");
+      else root.classList.add(resolvedTheme);
 
       if (restoreTransitions) {
         restoreTransitions();
