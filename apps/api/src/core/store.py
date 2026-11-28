@@ -33,6 +33,10 @@ def payload_key(run_id: str) -> str:
     return f"{run_key(run_id)}:payload"
 
 
+def trace_key(run_id: str, span_id: str) -> str:
+    return f"{run_key(run_id)}:trace:{span_id}"
+
+
 class Store:
     def __init__(self, redis: Redis):
         self.redis = redis
@@ -54,6 +58,20 @@ class Store:
             return {}
         found = await self.redis.mget([source_key(id) for id in ids])
         return {id: json.loads(raw) for id, raw in zip(ids, found) if raw}
+
+    # --- trace payloads --------------------------------------------------------
+    async def put_trace_bodies(self, run_id: str, span_id: str, bodies: dict[str, str]) -> None:
+        """The payloads of one step of a run (request, response, prompt...)."""
+        if not bodies:
+            return
+        key = trace_key(run_id, span_id)
+        async with self.redis.pipeline(transaction=False) as pipe:
+            pipe.hset(key, mapping=bodies)
+            pipe.expire(key, self.ttl)
+            await pipe.execute()
+
+    async def trace_bodies(self, run_id: str, span_id: str) -> dict[str, str]:
+        return await self.redis.hgetall(trace_key(run_id, span_id))
 
     # --- findings ------------------------------------------------------------
     async def add_insight(self, run_id: str, insight: dict[str, Any]) -> None:

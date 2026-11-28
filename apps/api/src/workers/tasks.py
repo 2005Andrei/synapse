@@ -7,6 +7,7 @@ from typing import Any
 from agents import review as agents
 from agents.llm import resolve as resolve_model
 from agents.state import PipelineContext
+from core import trace
 from core.config import get_settings
 from core.events import EventBus, EventType
 from core.runs import Run, RunStatus, RunStore, utcnow
@@ -50,26 +51,32 @@ async def run_investigation(ctx: dict[str, Any], run_id: str) -> dict[str, Any]:
         {"query": run.query, "scrapers": run.scrapers, "llm": llm},
     )
     heartbeat = asyncio.create_task(_heartbeat(runs, run_id))
+    tracer = _tracer(ctx, run_id)
 
     try:
         store: Store | None = ctx.get("store")
-        final = await ctx["graph"].ainvoke(
-            {"run_id": run_id, "query": run.query, "scrapers": run.scrapers, "seed": run.seed},
-            context=PipelineContext(
-                emit=emit,
-                settings=get_settings(),
-                model=model,
-                llm=llm,
-                keep_sources=store.keep_sources if store else None,
-            ),
-        )
+        with trace.installed(tracer), trace.span(
+            "run", run.query, job="investigation", scrapers=run.scrapers, model=(llm or {}).get("model"), parent_run=run.parent_id
+        ):
+            final = await ctx["graph"].ainvoke(
+                {"run_id": run_id, "query": run.query, "scrapers": run.scrapers, "seed": run.seed},
+                context=PipelineContext(
+                    emit=emit,
+                    settings=get_settings(),
+                    model=model,
+                    llm=llm,
+                    keep_sources=store.keep_sources if store else None,
+                ),
+            )
     except asyncio.CancelledError:
         # Job timeout or worker shutdown. Shielded so the frontend still hears
         # about it while this task is being torn down.
+        await asyncio.shield(_close(tracer))
         await asyncio.shield(fail("cancelled (timeout or worker shutdown)"))
         raise
     except Exception as exc:
         log.exception("run %s failed", run_id)
+        await _close(tracer)
         await fail(f"{type(exc).__name__}: {exc}")
         return {}
     finally:
@@ -89,11 +96,45 @@ async def run_investigation(ctx: dict[str, Any], run_id: str) -> dict[str, Any]:
         await _follow_top_officer(ctx, run, final, secret)
     except Exception:  # the search itself succeeded; a follow-up is a bonus
         log.exception("run %s: could not start the follow-up search", run_id)
+    # Before the end of the stream: a client stops reading there.
+    await _close(tracer)
     await runs.update(
         run_id, status=RunStatus.COMPLETED, finished_at=utcnow(), stats=stats
     )
     await emit(EventType.RUN_COMPLETED, stats)
     return stats
+
+
+def _tracer(ctx: dict[str, Any], run_id: str) -> trace.Tracer | None:
+    """The recorder of one run's steps for the /status page (core/trace.py)."""
+    settings = get_settings()
+    if settings.trace_level == "off":
+        return None
+    bus: EventBus = ctx["bus"]
+    store: Store | None = ctx.get("store")
+
+    async def publish(type: str, data: dict[str, Any]) -> None:
+        await bus.publish(run_id, type, data)
+
+    async def put(span_id: str, bodies: dict[str, str]) -> None:
+        if store:
+            await store.put_trace_bodies(run_id, span_id, bodies)
+
+    tracer = trace.Tracer(
+        run_id,
+        publish,
+        put if store else None,
+        level=settings.trace_level,
+        body_chars=settings.trace_body_chars,
+        run_bytes=settings.trace_run_bytes,
+    )
+    tracer.begin()
+    return tracer
+
+
+async def _close(tracer: trace.Tracer | None) -> None:
+    if tracer is not None:
+        await tracer.close()
 
 
 async def _follow_top_officer(
@@ -167,24 +208,39 @@ async def _agent_job(ctx: dict[str, Any], run_id: str, work: Any) -> dict[str, A
         if run.target_id:
             await store.add_insight(run.target_id, insight)
 
+    tracer = _tracer(ctx, run_id)
     try:
         graph = payload.get("graph") or {}
-        full = await store.sources([str(s["id"]) for s in graph.get("sources") or []])
-        context = agents.ReviewContext(
-            emit=emit, settings=get_settings(), model=model, llm=llm, review_id=run_id, keep=keep
-        )
-        stats = await work(context, payload, full)
+        with trace.installed(tracer), trace.span(
+            "run",
+            run.query,
+            job=run.kind,
+            model=(llm or {}).get("model"),
+            investigation=run.target_id,
+            mode=payload.get("mode"),
+            entity_ids=payload.get("entity_ids"),
+            prompt=payload.get("prompt"),
+            graph={kind: len(graph.get(kind) or []) for kind in ("entities", "claims", "sources")},
+        ):
+            full = await store.sources([str(s["id"]) for s in graph.get("sources") or []])
+            context = agents.ReviewContext(
+                emit=emit, settings=get_settings(), model=model, llm=llm, review_id=run_id, keep=keep
+            )
+            stats = await work(context, payload, full)
     except asyncio.CancelledError:
+        await asyncio.shield(_close(tracer))
         await asyncio.shield(_fail(runs, bus, run_id, "cancelled (timeout or worker shutdown)"))
         raise
     except Exception as exc:
         log.warning("%s %s failed", run.kind, run_id, exc_info=not isinstance(exc, agents.NoModel))
+        await _close(tracer)
         await _fail(runs, bus, run_id, agents.why(exc, llm))
         return {}
     finally:
         heartbeat.cancel()
         await asyncio.shield(runs.stop_beating(run_id))
 
+    await _close(tracer)
     await runs.update(run_id, status=RunStatus.COMPLETED, finished_at=utcnow(), stats=stats)
     await emit(EventType.RUN_COMPLETED, stats)
     return stats

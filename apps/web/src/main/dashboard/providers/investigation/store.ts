@@ -188,6 +188,8 @@ export const useInvestigation = create<State>((set, get) => {
             followInvestigation(
                 runId,
                 (event) => {
+                    // The run's own record of its steps, for the /status page only.
+                    if ((event.type as string) === "trace") return;
                     if (event.type === "run.spawned") adopt(event.data.run);
                     patch(key, (r) => reduce(r, event));
                     // What a further search finds belongs to the graph it started from.

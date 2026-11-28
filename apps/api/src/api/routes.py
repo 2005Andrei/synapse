@@ -121,6 +121,25 @@ async def get_investigation(run: CurrentRun) -> Run:
     return run
 
 
+@router.get("/runs")
+async def list_runs(runs: Runs, limit: Annotated[int, Query(ge=1, le=200)] = 50) -> list[Run]:
+    """Every run, newest first: searches, the searches they started, agent
+    reviews and chat answers. What the /status page lists."""
+    return await runs.recent(limit, everything=True)
+
+
+@router.get("/investigations/{run_id}/trace/{span_id}")
+async def get_trace_bodies(run: CurrentRun, span_id: str, store: Stores) -> dict[str, str]:
+    """The payloads of one step of a run's trace: the request a scraper sent
+    and the reply, the messages sent to a model and its answer..."""
+    if not span_id.isalnum() or len(span_id) > 32:
+        raise HTTPException(422, "not a span id")
+    bodies = await store.trace_bodies(run.id, span_id)
+    if not bodies:
+        raise HTTPException(404, "nothing kept for this step (TRACE_LEVEL is not full, or the run expired)")
+    return bodies
+
+
 @router.delete("/investigations/{run_id}", status_code=204)
 async def forget_investigation(run_id: str, runs: Runs) -> None:
     """Remove a run from the recent list (the dashboard's "dismiss")."""
@@ -281,7 +300,7 @@ async def test_llm(body: LlmTest) -> dict[str, Any]:
             reply = await asyncio.wait_for(model.ainvoke("Reply with the single word OK."), timeout)
             text = str(getattr(reply, "content", reply)).strip()[:40]
             return {"key": label, "ok": True, "reply": text, "ms": int((time.perf_counter() - started) * 1000)}
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - any failure is the answer here
             detail = " ".join(str(exc).split())[:200]
             return {"key": label, "ok": False, "error": f"{type(exc).__name__}: {detail}" if detail else type(exc).__name__}
 

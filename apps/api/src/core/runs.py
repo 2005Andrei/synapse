@@ -15,7 +15,13 @@ from redis.asyncio import Redis
 
 from core.config import get_settings
 from core.events import EventBus, EventType
-from core.redis import RUNS_INDEX, run_heartbeat_key, run_key, run_secret_key
+from core.redis import (
+    ALL_RUNS_INDEX,
+    RUNS_INDEX,
+    run_heartbeat_key,
+    run_key,
+    run_secret_key,
+)
 
 
 def utcnow() -> str:
@@ -67,7 +73,11 @@ class RunStore:
         self.heartbeat_ttl = settings.heartbeat_ttl_seconds
 
     async def save(self, run: Run) -> Run:
-        await self.redis.set(run_key(run.id), run.model_dump_json(), ex=self.ttl)
+        async with self.redis.pipeline(transaction=False) as pipe:
+            pipe.set(run_key(run.id), run.model_dump_json(), ex=self.ttl)
+            # nx: the time a run is listed under is when it was first saved.
+            pipe.zadd(ALL_RUNS_INDEX, {run.id: time.time()}, nx=True)
+            await pipe.execute()
         return run
 
     async def get(self, run_id: str) -> Run | None:
@@ -87,15 +97,17 @@ class RunStore:
         await self.redis.zadd(RUNS_INDEX, {run.id: time.time()})
         return run
 
-    async def recent(self, limit: int = 20) -> list[Run]:
-        """Newest first. Runs whose data has expired drop off the list."""
-        ids = await self.redis.zrevrange(RUNS_INDEX, 0, limit - 1)
+    async def recent(self, limit: int = 20, *, everything: bool = False) -> list[Run]:
+        """Newest first. Runs whose data has expired drop off the list.
+        `everything`: agent jobs and follow-up searches too, not only searches."""
+        index = ALL_RUNS_INDEX if everything else RUNS_INDEX
+        ids = await self.redis.zrevrange(index, 0, limit - 1)
         if not ids:
             return []
         documents = await self.redis.mget([run_key(run_id) for run_id in ids])
         expired = [run_id for run_id, raw in zip(ids, documents) if raw is None]
         if expired:
-            await self.redis.zrem(RUNS_INDEX, *expired)
+            await self.redis.zrem(index, *expired)
         return [Run.model_validate_json(raw) for raw in documents if raw]
 
     async def forget(self, run_id: str) -> None:

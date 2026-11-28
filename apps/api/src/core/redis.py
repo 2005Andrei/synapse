@@ -8,6 +8,8 @@ PREFIX = "synapse"
 
 # Sorted set of run ids by creation time: what "recent searches" lists.
 RUNS_INDEX = f"{PREFIX}:runs"
+# Every run, agent jobs included: what the /status page lists.
+ALL_RUNS_INDEX = f"{PREFIX}:runs:all"
 
 
 def run_key(run_id: str) -> str:

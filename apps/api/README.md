@@ -44,6 +44,13 @@ or everything in docker: `just dev`.
 | `GET /api/investigations/{id}`          | one run's status                                        |
 | `GET /api/investigations/{id}/events`   | SSE stream, replayed from the start or `Last-Event-ID`  |
 | `DELETE /api/investigations/{id}`       | take a run off the recent list                          |
+| `POST /api/reviews`                     | an agent reviews nodes: `{run_id, mode: node\|tree\|selection, entity_ids, depth?, prompt?, graph, llm?}` |
+| `POST /api/chat`                        | one streamed chat answer: `{run_id?, messages, selection?, graph?, llm?}` |
+| `GET /api/investigations/{id}/insights` | what the agents found about a search's graph (`DELETE …/insights/{insight_id}` dismisses one) |
+| `GET /api/sources/{id}`                 | a source with its full text, while it is kept            |
+| `POST /api/llm/test`                    | ask a model for one word, once per key                  |
+| `GET /api/runs`                         | every run, agent jobs and follow-up searches included (the /status page) |
+| `GET /api/investigations/{id}/trace/{span}` | the payloads of one traced step: request, response, prompt, output… |
 | `GET /api/scrapers` · `GET /api/health` |                                                         |
 
 ## Pipeline
@@ -186,11 +193,37 @@ an SSE stream has been quiet and the run is still "running" without a
 heartbeat, the API marks it failed and says so on the stream
 (`core.runs.fail_if_orphaned`), instead of leaving the browser waiting.
 
+### Traces and the /status page
+
+Every job records what it does as a tree of steps (`core/trace.py`): the run,
+its stages, each scraper, every HTTP request a scraper makes, every model call
+(a LangChain callback on each model `build_model` makes), each article the
+model reads, each agent review. The steps travel on the run's own event stream
+as `trace` events, a few times a second; their payloads (the body a request
+sent and the reply, the messages sent to a model and its answer, the records a
+scraper produced) are kept beside the run in Redis and fetched on demand.
+Headers are never recorded, so neither are API keys.
+
+The web app shows it at `/status`: runs on the left, the run as a flow or on a
+timeline, and an inspector with each step's payloads. A source's preview on the
+dashboard links to the step that fetched it ("How it was fetched").
+
+```
+TRACE_LEVEL=full          # off | summary (steps, no payloads) | full
+TRACE_BODY_CHARS=200000   # one payload is cut here
+TRACE_RUN_BYTES=8000000   # payloads kept per run, in all
+```
+
 ## Events (SSE `data:` is JSON: `{id, type, run_id, ts, data}`)
 
 `run.queued` · `run.started` · `stage.started` · `stage.completed` ·
 `scraper.started` · `scraper.completed` · `graph.patch` · `agent.message` ·
-`agent.leads` · `agent.skipped` · `run.completed` · `run.failed`
+`agent.leads` · `agent.skipped` · `node.insight` · `chat.delta` ·
+`chat.message` · `trace` · `run.completed` · `run.failed`
+
+`trace` carries `spans`: the latest state of the steps that changed since the
+last one (`{id, parent, kind, name, status, started_at, ended_at, ms, data,
+error, bodies}`); merge them by `id`.
 
 `run.started` carries `llm: {model, ready, problem}`: which model the search
 has, if any. `graph.patch` carries `entities`, `claims`, `sources` to upsert,

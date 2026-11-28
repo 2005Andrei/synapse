@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Gavel, Sparkles } from "lucide-react";
+import { Gavel, Sparkles, Workflow } from "lucide-react";
 import { cn } from "../../../utils/util";
 import type { RunState } from "../../../providers/investigation/store";
 import type { Entity, Insight } from "../../../providers/investigation/types";
@@ -9,6 +9,7 @@ import {
     PortalButton,
     SourceLink,
     courtName,
+    statusUrl,
     day,
     hearingsOf,
     isCase,
@@ -123,8 +124,19 @@ export default function CaseDetails({
                         ))}
                 </dl>
                 {caseSource && (
-                    <div className="mt-2 text-[11px]">
+                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
                         <SourceLink source={caseSource} label="Court record (Portal Just)" />
+                        {run?.runId && (
+                            <a
+                                href={statusUrl(run.runId, caseSource.id)}
+                                target="_blank"
+                                rel="noreferrer"
+                                title="The SOAP request sent to portalquery.just.ro and the XML it answered, on the status page"
+                                className="inline-flex items-center gap-1 text-foreground/60 hover:text-foreground"
+                            >
+                                <Workflow size={11} /> Show the API reply
+                            </a>
+                        )}
                     </div>
                 )}
             </div>

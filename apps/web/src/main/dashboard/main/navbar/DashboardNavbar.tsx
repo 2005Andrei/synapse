@@ -16,7 +16,9 @@ export default function DashboardNavbar() {
     const menuRef = useRef<HTMLDivElement>(null);
     const chatOpen = useWM((s) => !!s.wins.chat);
     const answering = useAgents((s) => s.chat.some((m) => m.pending));
-    const working = useAgents((s) => Object.values(s.jobs).some((j) => j.kind === "review" && isBusy(j)));
+    const working = useAgents((s) =>
+        Object.values(s.jobs).some((j) => j.kind === "review" && isBusy(j)),
+    );
 
     const activeLabel = VIEWS.find((v) => v.id === activeView)?.label;
 
@@ -24,9 +26,11 @@ export default function DashboardNavbar() {
     useEffect(() => {
         if (!menuOpen) return;
         const onPointer = (e: PointerEvent) => {
-            if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false);
+            if (menuRef.current && !menuRef.current.contains(e.target as Node))
+                setMenuOpen(false);
         };
-        const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMenuOpen(false);
+        const onKey = (e: KeyboardEvent) =>
+            e.key === "Escape" && setMenuOpen(false);
         document.addEventListener("pointerdown", onPointer);
         document.addEventListener("keydown", onKey);
         return () => {
@@ -52,8 +56,7 @@ export default function DashboardNavbar() {
     };
 
     return (
-        // Starts where the sidebar (w-1/5, max 400px) ends so the two never overlap.
-        <nav className="absolute top-0 right-0 left-[min(20%,400px)] h-20 text-primary font-mono px-4 sm:px-6 flex items-center gap-4 lg:gap-8 z-999">
+        <nav className="absolute top-0 right-0 left-[clamp(260px,22%,400px)] h-20 text-primary font-mono px-4 sm:px-6 flex items-center gap-4 lg:gap-8 z-999">
             <div className="hidden md:flex flex-1 min-w-0 max-w-[500px] items-center border-b border-ink/25 pb-1.5">
                 <span className="text-primary mr-3">/</span>
                 <input
@@ -103,7 +106,11 @@ export default function DashboardNavbar() {
                         aria-label="Views"
                         className={`flex items-center gap-2 uppercase tracking-wider cursor-pointer transition-colors ${menuOpen ? "text-secondary-foreground" : "hover:text-secondary-foreground"}`}
                     >
-                        {menuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+                        {menuOpen ? (
+                            <X className="h-4 w-4" />
+                        ) : (
+                            <Menu className="h-4 w-4" />
+                        )}
                         {activeLabel && <span>{activeLabel}</span>}
                     </button>
 
@@ -126,7 +133,9 @@ export default function DashboardNavbar() {
                                         <span
                                             className={`h-1.5 w-1.5 shrink-0 rounded-full ${isActive ? "bg-primary animate-pulse" : "bg-transparent"}`}
                                         />
-                                        <span className="flex-1">{link.label}</span>
+                                        <span className="flex-1">
+                                            {link.label}
+                                        </span>
                                         <span className="normal-case tracking-normal text-[10px] text-foreground/40">
                                             {link.hint}
                                         </span>
@@ -140,7 +149,11 @@ export default function DashboardNavbar() {
                 <span className="h-3 w-px bg-ink/20" aria-hidden />
                 <div
                     className="flex cursor-pointer items-center gap-1.5"
-                    onClick={() => (chatOpen ? useWM.getState().closeWindow("chat") : openChatWindow())}
+                    onClick={() =>
+                        chatOpen
+                            ? useWM.getState().closeWindow("chat")
+                            : openChatWindow()
+                    }
                     title="The assistant: ask the model about the open search"
                 >
                     {(chatOpen || answering || working) && (
@@ -148,10 +161,21 @@ export default function DashboardNavbar() {
                             className={`h-1.5 w-1.5 rounded-full ${answering || working ? "animate-pulse bg-aqua" : "bg-primary"}`}
                         ></span>
                     )}
-                    <span className={`transition-colors ${chatOpen ? "text-secondary-foreground" : "hover:text-secondary-foreground"}`}>
+                    <span
+                        className={`transition-colors ${chatOpen ? "text-secondary-foreground" : "hover:text-secondary-foreground"}`}
+                    >
                         LLM
                     </span>
                 </div>
+                <a
+                    href="/status"
+                    target="_blank"
+                    rel="noreferrer"
+                    title="What each run did, live: scrapers, requests, model calls and their payloads"
+                    className="hover:text-secondary-foreground transition-colors"
+                >
+                    Status
+                </a>
             </div>
         </nav>
     );

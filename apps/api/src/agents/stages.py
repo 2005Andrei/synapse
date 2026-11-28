@@ -8,6 +8,7 @@ from typing import Any
 from langgraph.runtime import Runtime
 
 from agents.state import InvestigationState, PipelineContext, Record
+from core import trace
 from core.events import EventType
 
 Node = Callable[[InvestigationState, Runtime[PipelineContext]], Awaitable[dict[str, Any]]]
@@ -27,7 +28,10 @@ def stage(name: str) -> Callable[[Node], Node]:
             info = {"stage": name, "iteration": state.get("iteration", 0)}
             await emit(EventType.STAGE_STARTED, info)
             started = time.perf_counter()
-            update = await node(state, runtime)
+            with trace.span("stage", name, iteration=info["iteration"], given=_sizes(state)) as span:
+                update = await node(state, runtime)
+                span.note(produced=_sizes(update))
+                span.body("output", trace.dumps(update))
             duration_ms = int((time.perf_counter() - started) * 1000)
             await emit(EventType.STAGE_COMPLETED, {**info, "duration_ms": duration_ms})
             return update
@@ -35,6 +39,18 @@ def stage(name: str) -> Callable[[Node], Node]:
         return wrapper
 
     return decorate
+
+
+def _sizes(values: Any) -> dict[str, Any]:
+    """What a stage was given or gave back, in a line: counts for the
+    collections, the value itself for the rest."""
+    out: dict[str, Any] = {}
+    for key, value in (values or {}).items():
+        if isinstance(value, dict | list):
+            out[key] = len(value)
+        elif isinstance(value, str | int | float | bool) or value is None:
+            out[key] = value
+    return out
 
 
 def graph_patch(

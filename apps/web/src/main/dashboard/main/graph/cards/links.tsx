@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ExternalLink, FileText, Gavel } from "lucide-react";
+import { ExternalLink, FileText, Gavel, Workflow } from "lucide-react";
 import { HoverCard } from "../../../utils/HoverCard";
 import { cn, copyText, shorten } from "../../../utils/util";
 import { useInvestigation } from "../../../providers/investigation/store";
@@ -185,7 +185,12 @@ export function SourceLink({
     );
 }
 
+/** /status at the step that fetched a source: the request and the reply. */
+export const statusUrl = (runId: string, sourceId: string) =>
+    `/status?run=${encodeURIComponent(runId)}&source=${encodeURIComponent(sourceId)}`;
+
 export function SourcePreview({ source }: { source: Source }) {
+    const runId = useInvestigation((s) => (s.activeKey ? (s.runs[s.activeKey]?.runId ?? null) : null));
     const [full, setFull] = useState<string | null>(null);
     const [state, setState] = useState<"idle" | "loading" | "missing">("idle");
     const structured = /^[[{]/.test(source.content ?? "");
@@ -224,6 +229,17 @@ export function SourcePreview({ source }: { source: Source }) {
                 <a href={source.url} target="_blank" rel="noreferrer" className="text-aqua hover:underline">
                     Open source ↗
                 </a>
+                {runId && (
+                    <a
+                        href={statusUrl(runId, source.id)}
+                        target="_blank"
+                        rel="noreferrer"
+                        title="The request that fetched it and the reply, on the status page"
+                        className="inline-flex items-center gap-1 text-foreground/60 hover:text-foreground"
+                    >
+                        <Workflow size={10} /> How it was fetched
+                    </a>
+                )}
                 {more && !full && (
                     <button
                         type="button"

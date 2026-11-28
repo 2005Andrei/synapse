@@ -303,3 +303,13 @@ code {
     @apply bg-background text-foreground;}
   html {
     @apply font-sans;}}
+
+/* The pulse running along an arrow of the /status flow while a step works. */
+@keyframes flow {
+    from {
+        transform: translateX(-1.5rem);
+    }
+    to {
+        transform: translateX(6rem);
+    }
+}

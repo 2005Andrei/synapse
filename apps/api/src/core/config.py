@@ -17,6 +17,13 @@ class Settings(BaseSettings):
     run_ttl_seconds: int = 24 * 60 * 60
     run_events_maxlen: int = 5000
 
+    # What a run records of itself for the /status page (core/trace.py):
+    # "off", "summary" (steps without payloads) or "full" (with the requests
+    # sent, the replies, the prompts and the answers, cut to the sizes below).
+    trace_level: str = "full"
+    trace_body_chars: int = 200_000
+    trace_run_bytes: int = 8_000_000
+
     # Worker
     worker_max_jobs: int = 4
     job_timeout_seconds: int = 15 * 60

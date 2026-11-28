@@ -29,8 +29,15 @@ from uuid import uuid4
 from pydantic import BaseModel, Field
 
 from agents.llm import Limits, Message, ask, limits_for, stream_text
-from agents.prompts import ANSWER_SYSTEM, CASE_SYSTEM, CHAT_SYSTEM, REVIEW_SYSTEM, TREE_SYSTEM
+from agents.prompts import (
+    ANSWER_SYSTEM,
+    CASE_SYSTEM,
+    CHAT_SYSTEM,
+    REVIEW_SYSTEM,
+    TREE_SYSTEM,
+)
 from agents.resolution import name_key
+from core import trace
 from core.config import Settings
 from core.events import EventType
 
@@ -457,7 +464,8 @@ async def review_tree(ctx: ReviewContext, graph: Graph, root: str, depth: int) -
     for id in ids:
         briefing.entity(id, max_claims=3)  # numbers the sources, for the citations
     text = _fit(text, briefing, ctx.budget)
-    overview = await ask(ctx.model, Answer, [("system", TREE_SYSTEM), ("human", text)], ctx.timeout())
+    with trace.span("agent", f"tree overview · {name_of(graph.entities.get(root))}", root=root, depth=depth, nodes=ids):
+        overview = await ask(ctx.model, Answer, [("system", TREE_SYSTEM), ("human", text)], ctx.timeout())
     tree = _insight(
         ctx,
         "tree",
@@ -479,7 +487,9 @@ async def ask_about(ctx: ReviewContext, graph: Graph, ids: list[str], prompt: st
     blocks = "\n\n".join(briefing.entity(id, max_claims=per) for id in ids)
     question = (prompt or "").strip() or "What connects these entities?"
     text = _fit(f"Question: {question}\n\nSelected entities:\n\n{blocks}", briefing, ctx.budget)
-    answer = await ask(ctx.model, Answer, [("system", ANSWER_SYSTEM), ("human", text)], ctx.timeout())
+    with trace.span("agent", f"question · {_short(question, 60)}", entity_ids=ids, prompt=prompt) as span:
+        answer = await ask(ctx.model, Answer, [("system", ANSWER_SYSTEM), ("human", text)], ctx.timeout())
+        span.note(answer=answer.answer)
     names = ", ".join(name_of(graph.entities.get(id)) for id in ids[:3]) + (" …" if len(ids) > 3 else "")
     return _insight(
         ctx,
@@ -506,7 +516,15 @@ async def _each(ctx: ReviewContext, graph: Graph, ids: list[str]) -> list[Record
             if left is not None and left < _WORTH_STARTING:
                 return None
             try:
-                insight = await review_node(ctx, graph, id)
+                entity = graph.entities.get(id)
+                with trace.span(
+                    "agent",
+                    f"{'case' if is_case(entity) else 'node'} review · {name_of(entity)}",
+                    entity_id=id,
+                    type=(entity or {}).get("type"),
+                ) as span:
+                    insight = await review_node(ctx, graph, id)
+                    span.note(summary=insight.get("summary"), cited=len(insight.get("sources") or {}))
             except Exception as exc:
                 log.warning("review of %s failed", id, exc_info=True)
                 failures.append(f"{name_of(graph.entities.get(id))}: {type(exc).__name__}")
@@ -607,6 +625,7 @@ async def run_chat(ctx: ReviewContext, payload: Record, full_texts: dict[str, Re
     messages: list[Message] = [("system", f"{CHAT_SYSTEM}\n\n<graph>\n{context}\n</graph>")]
     messages += [("ai" if m.get("role") == "assistant" else "human", str(m.get("content", ""))) for m in history]
 
+    trace.mark("agent", "chat context", turns=len(history), selection=payload.get("selection") or [], context_chars=len(context))
     answer, pending, flushed = [], [], time.monotonic()
     async for piece in stream_text(ctx.model, messages, ctx.limits.timeout):
         answer.append(piece)

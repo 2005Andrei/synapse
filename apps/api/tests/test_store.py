@@ -71,7 +71,7 @@ async def test_a_review_job_keeps_its_findings_with_the_investigation(
         (kept,) = await store.insights(target.id)
         assert kept["entity_ids"] == ["p1"] and kept["review_id"] == review.id
         types = [e.type for e in await bus.read(review.id)]
-        assert types == ["run.started", "node.insight", "run.completed"]
+        assert [t for t in types if t != "trace"] == ["run.started", "node.insight", "run.completed"]
     finally:
         for id in (target.id, review.id):
             await redis.delete(run_key(id), run_events_key(id), insights_key(id), f"{run_key(id)}:heartbeat")

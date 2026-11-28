@@ -13,9 +13,9 @@ So the model proposes and never writes to the graph directly.
 """
 
 import asyncio
-import time
 import logging
 import re
+import time
 from dataclasses import dataclass, field
 
 from langchain_core.language_models import BaseChatModel
@@ -26,6 +26,7 @@ from agents.prompts import EXTRACTION_SYSTEM
 from agents.resolution import name_key
 from agents.state import InvestigationState, Record
 from connectors.common.text import fold
+from core import trace
 from core.config import Settings
 from models.ids import claim_id, mention_id
 from models.schemas import Claim, Entity
@@ -151,15 +152,25 @@ async def extract(
             left = None if deadline is None else deadline - time.monotonic()
             if left is not None and left < _WORTH_STARTING:
                 raise OutOfTime
-            return await ask(
-                model,
-                Reading,
-                [
-                    ("system", EXTRACTION_SYSTEM),
-                    ("human", _article(source, text, subject)),
-                ],
-                limits.timeout if left is None else min(limits.timeout, left),
-            )
+            with trace.span(
+                "extract",
+                source.get("title") or source.get("url") or "source",
+                source_id=source.get("id"),
+                url=source.get("url"),
+                chars=len(text),
+                cut=len(source["content"]) > max_chars,
+            ) as span:
+                reading = await ask(
+                    model,
+                    Reading,
+                    [
+                        ("system", EXTRACTION_SYSTEM),
+                        ("human", _article(source, text, subject)),
+                    ],
+                    limits.timeout if left is None else min(limits.timeout, left),
+                )
+                span.body("reading", trace.dumps(reading.model_dump(mode="json")))
+                return reading
 
     readings = await asyncio.gather(
         *(read(source) for source in chosen), return_exceptions=True

@@ -87,9 +87,9 @@ export default function Sidebar() {
     }, []);
 
     return (
-        <div className="w-1/5 max-w-[400px] flex h-screen flex-col p-7 border-r-2 bg-transparent">
+        <div className="w-[clamp(260px,22%,400px)] shrink-0 flex h-screen flex-col px-5 py-7 border-r-2 bg-transparent">
             <div
-                className="mb-6 flex items-center gap-2 px-2"
+                className="mb-9 flex items-center gap-2 px-2"
                 ref={containerRef}
             >
                 <span className="font-semibold tracking-tight">

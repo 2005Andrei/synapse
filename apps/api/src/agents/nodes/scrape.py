@@ -9,6 +9,7 @@ from agents.stages import graph_patch, stage
 from agents.state import InvestigationState, PipelineContext, Record
 from connectors.registry import get_scraper
 from connectors.scraper import BaseScraper, ScrapeResult, ScrapeStatus
+from core import trace
 from core.events import EventType
 
 log = logging.getLogger(__name__)
@@ -36,8 +37,20 @@ async def scrape(
                 EventType.SCRAPER_STARTED, {"scraper": name, "label": scraper.label}
             )
             asked = (state.get("registry_query") or query) if scraper.accepts_cui else name_query
-            result = await _search(scraper, asked, ctx.settings.scraper_timeout_seconds)
-            dumped = result.model_dump(mode="json")
+            with trace.span("scraper", name, label=scraper.label, query=asked) as span:
+                result = await _search(scraper, asked, ctx.settings.scraper_timeout_seconds)
+                dumped = result.model_dump(mode="json")
+                span.end(
+                    "error" if result.status == ScrapeStatus.ERROR else "ok",
+                    error=result.error,
+                    result=result.status.value,
+                    counts={kind: len(dumped[kind]) for kind in ("entities", "claims", "sources")},
+                    # What the page links a source back to, and the links it came from.
+                    source_ids=[source["id"] for source in dumped["sources"]],
+                    links=[{"title": source["title"], "url": source["url"]} for source in dumped["sources"][:60]],
+                    notes=result.metadata.get("notes"),
+                )
+                span.body("result", trace.dumps({kind: dumped[kind] for kind in ("sources", "entities", "claims")}))
 
             await ctx.emit(
                 EventType.SCRAPER_COMPLETED,

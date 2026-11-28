@@ -15,9 +15,11 @@ from dataclasses import dataclass
 from functools import lru_cache
 from typing import Any
 
+from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.language_models import BaseChatModel
 from pydantic import BaseModel
 
+from core import trace
 from core.config import get_settings
 
 log = logging.getLogger(__name__)
@@ -63,6 +65,83 @@ def limits_for(name: str | None) -> Limits:
     )
 
 
+def _content(content: Any) -> str:
+    if isinstance(content, list):  # content blocks
+        return "\n".join(
+            part.get("text") or trace.dumps(part) if isinstance(part, dict) else str(part) for part in content
+        )
+    return str(content or "")
+
+
+class ModelCalls(BaseCallbackHandler):
+    """Puts every model call in the trace of the run that makes it: the
+    messages sent, the answer, tokens and time (see core/trace.py)."""
+
+    run_inline = True  # called where the call is made, so in its context
+    raise_error = False
+
+    def __init__(self) -> None:
+        self._spans: dict[Any, trace.Span] = {}
+
+    def on_chat_model_start(
+        self, serialized: dict[str, Any], messages: list[list[Any]], *, run_id: Any, **kwargs: Any
+    ) -> None:
+        tracer = trace.current()
+        if tracer is None:
+            return
+        params = kwargs.get("invocation_params") or {}
+        meta = kwargs.get("metadata") or {}
+        model = meta.get("ls_model_name") or params.get("model") or params.get("model_name") or "model"
+        provider = meta.get("ls_provider") or params.get("_type") or ""
+        sent = messages[0] if messages else []
+        tools = [
+            (tool.get("function") or tool).get("name", "?") for tool in params.get("tools") or [] if isinstance(tool, dict)
+        ]
+        span = tracer.start(
+            "llm",
+            f"{provider}:{model}" if provider else str(model),
+            model=model,
+            provider=provider,
+            messages=len(sent),
+            prompt_chars=sum(len(_content(m.content)) for m in sent),
+            tools=tools,
+            structured=bool(tools or params.get("format") or params.get("response_format")),
+        )
+        span.body(
+            "prompt",
+            "\n\n".join(f"── {getattr(m, 'type', 'message').upper()} ──\n{_content(m.content)}" for m in sent),
+        )
+        if params.get("tools") or params.get("format"):
+            span.body("schema", trace.dumps(params.get("tools") or params.get("format")))
+        self._spans[run_id] = span
+
+    def on_llm_end(self, response: Any, *, run_id: Any, **kwargs: Any) -> None:
+        span = self._spans.pop(run_id, None)
+        if span is None:
+            return
+        generation = response.generations[0][0] if response.generations and response.generations[0] else None
+        message = getattr(generation, "message", None)
+        text = _content(getattr(message, "content", None)) if message is not None else getattr(generation, "text", "")
+        calls = getattr(message, "tool_calls", None) or []
+        usage = getattr(message, "usage_metadata", None) or {}
+        output = text + (("\n\n" if text else "") + trace.dumps(calls) if calls else "")
+        span.body("output", output)
+        span.end(
+            "ok",
+            tokens_in=usage.get("input_tokens"),
+            tokens_out=usage.get("output_tokens"),
+            output_chars=len(output),
+        )
+
+    def on_llm_error(self, error: BaseException, *, run_id: Any, **kwargs: Any) -> None:
+        span = self._spans.pop(run_id, None)
+        if span is not None:
+            span.end("error", error=f"{type(error).__name__}: {' '.join(str(error).split())[:300]}")
+
+
+MODEL_CALLS = ModelCalls()
+
+
 def build_model(name: str, *, api_key: str | None = None, base_url: str | None = None) -> BaseChatModel:
     """Load a model by name. Raises when the provider package is missing or
     the name is not one langchain knows."""
@@ -84,7 +163,7 @@ def build_model(name: str, *, api_key: str | None = None, base_url: str | None =
         options["api_key"] = api_key
     if base_url:
         options["base_url"] = base_url
-    return init_chat_model(name, **options)
+    return init_chat_model(name, callbacks=[MODEL_CALLS], **options)
 
 
 class ModelPool:
