@@ -1,9 +1,10 @@
-import { useState } from "react";
-import { ChevronRight } from "lucide-react";
+import { useLayoutEffect, useRef, useState } from "react";
+import { ChevronRight, Minus, Plus } from "lucide-react";
 import { cn } from "cn";
 import { counts, duration, elapsed, gist, type Span, type Tree } from "./trace";
 import { StatusDot, kindOf } from "./look";
 import { useDragScroll } from "./useDragScroll";
+import { MAX_ZOOM, MIN_ZOOM, useZoom } from "./useZoom";
 
 type Props = {
     tree: Tree;
@@ -14,78 +15,121 @@ type Props = {
 
 export default function Flow({ tree, selected, onSelect, now }: Props) {
     const drag = useDragScroll<HTMLDivElement>();
+    const content = useRef<HTMLDivElement>(null);
     const root = tree.root;
+    const rootId = root?.id;
+    const zoom = useZoom(drag.el, content);
+
+    useLayoutEffect(() => {
+        const el = drag.el;
+        const box = content.current;
+        if (!el || !box || !rootId) return;
+        const view = el.getBoundingClientRect();
+        const r = box.getBoundingClientRect();
+        const place = (offset: number, size: number, viewSize: number) =>
+            size <= viewSize ? offset + size / 2 - viewSize / 2 : offset - 24;
+        el.scrollLeft = place(
+            r.left - view.left + el.scrollLeft,
+            r.width,
+            el.clientWidth,
+        );
+        el.scrollTop = place(
+            r.top - view.top + el.scrollTop,
+            r.height,
+            el.clientHeight,
+        );
+    }, [drag.el, rootId]);
+
     if (!root) return null;
     const steps = tree.children(root.id);
 
     return (
-        <div
-            ref={drag.ref}
-            className={cn(
-                "flex min-h-full items-start gap-0 overflow-x-auto p-5 [scrollbar-width:thin]",
-                drag.dragging
-                    ? "cursor-grabbing select-none [&_*]:cursor-grabbing"
-                    : "cursor-grab",
-            )}
-        >
-            <Column>
-                <Card
-                    span={root}
-                    selected={selected === root.id}
-                    onSelect={onSelect}
-                    now={now}
-                    big
-                />
-                <RunFacts span={root} />
-            </Column>
-            {steps.map((step, i) => {
-                const before = i === 0 ? root : steps[i - 1];
-                return (
-                    <div key={step.id} className="flex items-start">
-                        <Arrow
-                            label={i === 0 ? "" : counts(before.data.produced)}
-                            live={step.status === "running"}
-                        />
+        <div className="relative h-full">
+            <div
+                ref={drag.ref}
+                className={cn(
+                    "relative h-full overflow-auto [scrollbar-width:thin]",
+                    drag.dragging
+                        ? "cursor-grabbing select-none [&_*]:cursor-grabbing"
+                        : "cursor-grab",
+                )}
+            >
+                <div className="flex min-h-full w-max min-w-full items-center justify-center px-[40vw] py-[30vh]">
+                    <div
+                        ref={content}
+                        className="flex items-start"
+                        style={{ zoom: zoom.zoom }}
+                    >
                         <Column>
                             <Card
-                                span={step}
-                                selected={selected === step.id}
+                                span={root}
+                                selected={selected === root.id}
                                 onSelect={onSelect}
                                 now={now}
                                 big
                             />
-                            <Children
-                                tree={tree}
-                                parent={step}
-                                selected={selected}
-                                onSelect={onSelect}
-                                now={now}
-                            />
+                            <RunFacts span={root} />
                         </Column>
-                    </div>
-                );
-            })}
-            {root.status !== "running" && steps.length > 0 && (
-                <div className="flex items-start">
-                    <Arrow
-                        label={counts(steps[steps.length - 1].data.produced)}
-                        live={false}
-                    />
-                    <div
-                        className={cn(
-                            "mt-1 rounded-lg border px-3 py-2 text-[11px]",
-                            root.status === "ok"
-                                ? "border-mint/40 text-mint"
-                                : "border-coral/40 text-coral",
+                        {steps.map((step, i) => {
+                            const before = i === 0 ? root : steps[i - 1];
+                            return (
+                                <div key={step.id} className="flex items-start">
+                                    <Arrow
+                                        label={
+                                            i === 0
+                                                ? ""
+                                                : counts(before.data.produced)
+                                        }
+                                        live={step.status === "running"}
+                                    />
+                                    <Column>
+                                        <Card
+                                            span={step}
+                                            selected={selected === step.id}
+                                            onSelect={onSelect}
+                                            now={now}
+                                            big
+                                        />
+                                        <Children
+                                            tree={tree}
+                                            parent={step}
+                                            selected={selected}
+                                            onSelect={onSelect}
+                                            now={now}
+                                        />
+                                    </Column>
+                                </div>
+                            );
+                        })}
+                        {root.status !== "running" && steps.length > 0 && (
+                            <div className="flex items-start">
+                                <Arrow
+                                    label={counts(
+                                        steps[steps.length - 1].data.produced,
+                                    )}
+                                    live={false}
+                                />
+                                <div
+                                    className={cn(
+                                        "mt-1 rounded-lg border px-3 py-2 text-[11px]",
+                                        root.status === "ok"
+                                            ? "border-mint/40 text-mint"
+                                            : "border-coral/40 text-coral",
+                                    )}
+                                >
+                                    {root.status === "ok"
+                                        ? "done"
+                                        : root.status}
+                                    <div className="text-foreground/50">
+                                        {duration(root.ms)}
+                                    </div>
+                                </div>
+                            </div>
                         )}
-                    >
-                        {root.status === "ok" ? "done" : root.status}
-                        <div className="text-foreground/50">
-                            {duration(root.ms)}
-                        </div>
                     </div>
                 </div>
-            )}
+            </div>
+            <ZoomControls {...zoom} />
         </div>
     );
 }
@@ -314,6 +358,50 @@ function Children({
                         : `+${kids.length - SHOWN} more${failed ? ` (${failed} failed)` : ""}`}
                 </button>
             )}
+        </div>
+    );
+}
+
+function ZoomControls({
+    zoom,
+    zoomIn,
+    zoomOut,
+    reset,
+}: ReturnType<typeof useZoom>) {
+    const btn =
+        "flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-foreground/60 transition-colors hover:bg-ink/10 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent";
+    return (
+        <div
+            className="absolute right-4 bottom-4 flex items-center gap-0.5 rounded-lg border border-ink/10 bg-background/85 p-1 shadow-lg backdrop-blur-md"
+            title="Ctrl + scroll, or pinch, to zoom"
+        >
+            <button
+                type="button"
+                onClick={zoomOut}
+                disabled={zoom <= MIN_ZOOM}
+                aria-label="Zoom out"
+                className={btn}
+            >
+                <Minus size={14} />
+            </button>
+            <button
+                type="button"
+                onClick={reset}
+                aria-label="Reset zoom"
+                title="Reset to 100%"
+                className="h-7 min-w-12 cursor-pointer rounded-md px-1.5 font-mono text-[11px] tabular-nums text-foreground/70 transition-colors hover:bg-ink/10 hover:text-foreground"
+            >
+                {Math.round(zoom * 100)}%
+            </button>
+            <button
+                type="button"
+                onClick={zoomIn}
+                disabled={zoom >= MAX_ZOOM}
+                aria-label="Zoom in"
+                className={btn}
+            >
+                <Plus size={14} />
+            </button>
         </div>
     );
 }

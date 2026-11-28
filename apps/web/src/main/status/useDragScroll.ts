@@ -10,29 +10,39 @@ export function useDragScroll<T extends HTMLElement>() {
         if (!el) return;
 
         let startX = 0;
-        let startScroll = 0;
+        let startY = 0;
+        let startLeft = 0;
+        let startTop = 0;
         let pointer: number | null = null;
         let moved = false;
 
         const onDown = (e: PointerEvent) => {
             if (e.pointerType !== "mouse" || e.button !== 0) return;
-            if (el.scrollWidth <= el.clientWidth) return;
+            if (
+                el.scrollWidth <= el.clientWidth &&
+                el.scrollHeight <= el.clientHeight
+            )
+                return;
             pointer = e.pointerId;
             startX = e.clientX;
-            startScroll = el.scrollLeft;
+            startY = e.clientY;
+            startLeft = el.scrollLeft;
+            startTop = el.scrollTop;
             moved = false;
         };
 
         const onMove = (e: PointerEvent) => {
             if (pointer !== e.pointerId) return;
             const dx = e.clientX - startX;
+            const dy = e.clientY - startY;
             if (!moved) {
-                if (Math.abs(dx) < THRESHOLD) return;
+                if (Math.hypot(dx, dy) < THRESHOLD) return;
                 moved = true;
                 setDragging(true);
                 el.setPointerCapture(e.pointerId);
             }
-            el.scrollLeft = startScroll - dx;
+            el.scrollLeft = startLeft - dx;
+            el.scrollTop = startTop - dy;
         };
 
         const onUp = (e: PointerEvent) => {
@@ -65,5 +75,5 @@ export function useDragScroll<T extends HTMLElement>() {
         };
     }, [el]);
 
-    return { ref, dragging };
+    return { ref, el, dragging };
 }
