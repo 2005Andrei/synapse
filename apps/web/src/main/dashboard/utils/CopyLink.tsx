@@ -33,7 +33,7 @@ export function CopyLink({
                 target="_blank"
                 rel="noreferrer"
                 title={url}
-                className="inline-flex min-w-0 items-center gap-1 text-[#00d2ff] hover:underline"
+                className="inline-flex min-w-0 items-center gap-1 text-aqua hover:underline"
             >
                 {!compact && (
                     <span className="truncate">{label ?? shortUrl(url)}</span>
@@ -50,8 +50,8 @@ export function CopyLink({
                 title={copied ? "Copied" : "Copy link"}
                 aria-label={copied ? "Link copied" : "Copy link"}
                 className={cn(
-                    "shrink-0 cursor-pointer rounded p-0.5 hover:bg-white/10",
-                    copied ? "text-[#69ff94]" : "text-[#888] hover:text-white",
+                    "shrink-0 cursor-pointer rounded p-0.5 hover:bg-ink/10",
+                    copied ? "text-mint" : "text-muted-foreground hover:text-ink",
                 )}
             >
                 {copied ? <Check size={12} /> : <Copy size={12} />}

@@ -52,6 +52,11 @@ class Run(BaseModel):
     reason: str | None = None
     # Model asked for by the user for this search. Never the key: see `put_secret`.
     llm: str | None = None
+    # "investigation" (a search), "review" (an agent reading part of a graph
+    # on request) or "chat". Reviews and chats are about the investigation
+    # `target_id` and are not listed among the recent searches.
+    kind: str = "investigation"
+    target_id: str | None = None
 
 
 class RunStore:

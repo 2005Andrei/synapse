@@ -4,6 +4,7 @@ import {
     AppWindow,
     Cpu,
     Database,
+    Palette,
     Share2,
     Shield,
     Waypoints,
@@ -13,6 +14,7 @@ import {
 import { cn } from "cn";
 import ModelSettings from "./ModelSettings";
 import {
+    AppearanceSettings,
     DataSettings,
     GraphSettings,
     InvestigationSettings,
@@ -41,6 +43,13 @@ const TABS: Tab[] = [
         description: "The model that reads sources and pulls out people, companies and links.",
         icon: Cpu,
         Body: ModelSettings,
+    },
+    {
+        id: "appearance",
+        label: "Appearance",
+        description: "Dark or light, or as your system is set.",
+        icon: Palette,
+        Body: AppearanceSettings,
     },
     {
         id: "investigation",
@@ -117,9 +126,9 @@ export default function Settings({ onClose }: { onClose: () => void }) {
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="settings-title"
-                className="relative flex h-[min(720px,88vh)] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-white/10 bg-background/95 text-foreground shadow-[0_24px_60px_-12px_rgba(0,0,0,0.65)] animate-in zoom-in-95 duration-200 sm:flex-row"
+                className="relative flex h-[min(720px,88vh)] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-ink/10 bg-background/95 text-foreground shadow-[0_24px_60px_-12px_rgba(0,0,0,0.65)] animate-in zoom-in-95 duration-200 sm:flex-row"
             >
-                <nav className="flex shrink-0 flex-col border-b border-white/10 bg-white/[0.02] sm:w-60 sm:border-r sm:border-b-0">
+                <nav className="flex shrink-0 flex-col border-b border-ink/10 bg-ink/[0.02] sm:w-60 sm:border-r sm:border-b-0">
                     <div className="px-5 pt-6 pb-4">
                         <h2
                             id="settings-title"
@@ -144,8 +153,8 @@ export default function Settings({ onClose }: { onClose: () => void }) {
                                         className={cn(
                                             "group flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors",
                                             active
-                                                ? "bg-white/10 text-foreground"
-                                                : "text-foreground/55 hover:bg-white/5 hover:text-foreground",
+                                                ? "bg-ink/10 text-foreground"
+                                                : "text-foreground/55 hover:bg-ink/5 hover:text-foreground",
                                         )}
                                     >
                                         <Icon
@@ -180,7 +189,7 @@ export default function Settings({ onClose }: { onClose: () => void }) {
                 </nav>
 
                 <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-                    <header className="flex items-start justify-between gap-4 border-b border-white/10 px-8 pt-6 pb-5">
+                    <header className="flex items-start justify-between gap-4 border-b border-ink/10 px-8 pt-6 pb-5">
                         <div className="min-w-0">
                             <div className="flex items-center gap-2">
                                 <h3 className="text-base font-medium">
@@ -196,7 +205,7 @@ export default function Settings({ onClose }: { onClose: () => void }) {
                             type="button"
                             onClick={onClose}
                             aria-label="Close settings"
-                            className="-mr-2 cursor-pointer rounded-full p-2 text-foreground/40 transition-colors hover:bg-white/10 hover:text-foreground"
+                            className="-mr-2 cursor-pointer rounded-full p-2 text-foreground/40 transition-colors hover:bg-ink/10 hover:text-foreground"
                         >
                             <X className="h-4 w-4" />
                         </button>
@@ -204,12 +213,12 @@ export default function Settings({ onClose }: { onClose: () => void }) {
 
                     <div
                         key={tab.id}
-                        className="@container flex min-h-0 flex-1 flex-col gap-7 overflow-y-auto px-8 py-6 animate-in fade-in slide-in-from-bottom-1 duration-200 [scrollbar-color:#444_transparent] [scrollbar-width:thin]"
+                        className="@container flex min-h-0 flex-1 flex-col gap-7 overflow-y-auto px-8 py-6 animate-in fade-in slide-in-from-bottom-1 duration-200 [scrollbar-color:var(--border)_transparent] [scrollbar-width:thin]"
                     >
                         <Body />
                     </div>
 
-                    <footer className="flex items-center justify-between gap-3 border-t border-white/10 px-8 py-3">
+                    <footer className="flex items-center justify-between gap-3 border-t border-ink/10 px-8 py-3">
                         <span className="text-xs text-foreground/35">
                             {tab.resets
                                 ? "Changes are saved as you make them."
@@ -222,7 +231,7 @@ export default function Settings({ onClose }: { onClose: () => void }) {
                             <button
                                 type="button"
                                 onClick={onClose}
-                                className="cursor-pointer rounded-md border border-white/15 px-4 py-1.5 text-sm font-medium text-foreground/80 transition-colors hover:bg-white/10 hover:text-foreground"
+                                className="cursor-pointer rounded-md border border-ink/15 px-4 py-1.5 text-sm font-medium text-foreground/80 transition-colors hover:bg-ink/10 hover:text-foreground"
                             >
                                 Done
                             </button>

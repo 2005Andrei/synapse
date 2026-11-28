@@ -62,6 +62,7 @@ class InvestigationState(TypedDict, total=False):
 
 
 Emit = Callable[[str, dict[str, Any]], Awaitable[None]]
+KeepSources = Callable[[list[Record]], Awaitable[None]]
 
 
 @dataclass
@@ -74,3 +75,6 @@ class PipelineContext:
     # unset, the stages use the server's default model (agents/llm.py).
     model: Any = None
     llm: dict[str, Any] | None = None
+    # Where full source texts go, for the agents that review nodes later
+    # (core/store.py). Unset in tests: the texts are then simply not kept.
+    keep_sources: KeepSources | None = None

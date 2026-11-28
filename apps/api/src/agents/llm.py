@@ -10,6 +10,7 @@ search may bring its own (`resolve`).
 
 import asyncio
 import logging
+from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from functools import lru_cache
 from typing import Any
@@ -21,8 +22,10 @@ from core.config import get_settings
 
 log = logging.getLogger(__name__)
 
-Message = tuple[str, str]  # ("system" | "human", text)
+Message = tuple[str, str]  # ("system" | "human" | "ai", text)
 LOCAL = "ollama"
+GROQ = "groq"
+MAX_KEYS = 10
 
 
 def provider_of(name: str | None) -> str:
@@ -68,7 +71,15 @@ def build_model(name: str, *, api_key: str | None = None, base_url: str | None =
     settings = get_settings()
     options: dict[str, Any] = {}
     if provider_of(name) == LOCAL:
-        options = {"num_ctx": settings.llm_context_tokens, "temperature": 0}
+        options = {
+            "num_ctx": settings.llm_context_tokens,
+            "temperature": 0,
+            "num_predict": settings.llm_local_max_tokens,
+            # Small models loop ("The accused is accused of…" until the cap).
+            "repeat_penalty": 1.1,
+        }
+        if settings.llm_local_threads:
+            options["num_thread"] = settings.llm_local_threads
     elif api_key:
         options["api_key"] = api_key
     if base_url:
@@ -76,14 +87,84 @@ def build_model(name: str, *, api_key: str | None = None, base_url: str | None =
     return init_chat_model(name, **options)
 
 
-def _try(name: str, **options: Any) -> tuple[BaseChatModel | None, str | None]:
+class ModelPool:
+    """One model behind several API keys.
+
+    Each call starts at the next key in turn, so the keys share the load, and
+    a key that fails (rate limit, revoked) hands the same call to the next
+    one. Quacks like the part of `BaseChatModel` the stages use.
+    """
+
+    def __init__(self, models: list[BaseChatModel]):
+        if not models:
+            raise ValueError("a pool needs at least one model")
+        self.models = models
+        self._next = 0
+
+    def __len__(self) -> int:
+        return len(self.models)
+
+    def _in_turn(self) -> list[BaseChatModel]:
+        start = self._next
+        self._next = (start + 1) % len(self.models)
+        return self.models[start:] + self.models[:start]
+
+    def with_structured_output(self, schema: Any, **options: Any) -> Any:
+        first, *rest = [model.with_structured_output(schema, **options) for model in self._in_turn()]
+        return first.with_fallbacks(rest) if rest else first
+
+    async def astream(self, messages: Any) -> AsyncIterator[Any]:
+        """Stream from the first key that answers. A key that fails before its
+        first token is skipped; one that fails mid-answer ends the answer."""
+        error: BaseException | None = None
+        for model in self._in_turn():
+            started = False
+            try:
+                async for chunk in model.astream(messages):
+                    started = True
+                    yield chunk
+                return
+            except Exception as exc:
+                if started:
+                    raise
+                log.warning("one key of the pool failed, trying the next: %s", type(exc).__name__)
+                error = exc
+        assert error is not None
+        raise error
+
+
+def split_keys(*values: str | list[str] | None) -> list[str]:
+    """Distinct non-empty keys, in order, from comma/newline lists or lists."""
+    keys: list[str] = []
+    for value in values:
+        items = value if isinstance(value, list) else (value or "").replace("\n", ",").split(",")
+        for key in items:
+            key = key.strip()
+            if key and key not in keys:
+                keys.append(key)
+    return keys[:MAX_KEYS]
+
+
+def build_any(name: str, *, api_keys: list[str] | None = None, base_url: str | None = None) -> Any:
+    """A model, or a `ModelPool` when there is more than one key."""
+    keys = api_keys or []
+    if len(keys) > 1:
+        return ModelPool([build_model(name, api_key=key, base_url=base_url) for key in keys])
+    return build_model(name, api_key=keys[0] if keys else None, base_url=base_url)
+
+
+def _try(name: str, **options: Any) -> tuple[Any, str | None]:
     """(model, problem). A model that cannot be loaded is something to report,
     not a reason to fail a search that works fine without it."""
     try:
-        return build_model(name, **options), None
+        return build_any(name, **options), None
     except Exception as exc:  # missing provider package, bad name
         log.warning("model %s could not be loaded", name, exc_info=True)
         return None, f"{type(exc).__name__}: {exc}"
+
+
+def _server_keys(name: str | None) -> list[str]:
+    return split_keys(get_settings().groq_api_keys) if provider_of(name) == GROQ else []
 
 
 @lru_cache
@@ -91,7 +172,9 @@ def _load() -> tuple[BaseChatModel | None, str | None]:
     settings = get_settings()
     if not settings.llm_model:
         return None, None
-    return _try(settings.llm_model, base_url=settings.llm_base_url or None)
+    return _try(
+        settings.llm_model, api_keys=_server_keys(settings.llm_model), base_url=settings.llm_base_url or None
+    )
 
 
 def get_chat_model() -> BaseChatModel | None:
@@ -109,25 +192,34 @@ def llm_status() -> dict[str, Any]:
     return _status(get_settings().llm_model or None, model, problem, "server")
 
 
-def resolve(choice: dict[str, str] | None) -> tuple[BaseChatModel | None, dict[str, Any]]:
-    """The model of one search: the user's own (`choice`: model, api_key,
-    base_url) when they sent one, else the server's default."""
+def resolve(choice: dict[str, Any] | None) -> tuple[Any, dict[str, Any]]:
+    """The model of one search: the user's own (`choice`: model, api_key or
+    api_keys, base_url) when they sent one, else the server's default.
+
+    A Groq model the user names without a key of their own runs on the
+    server's Groq keys, if it has any."""
     if not choice or not choice.get("model"):
         return get_chat_model(), llm_status()
     name = choice["model"]
     base_url = choice.get("base_url") or (get_settings().llm_base_url if provider_of(name) == LOCAL else None)
-    model, problem = _try(name, api_key=choice.get("api_key") or None, base_url=base_url or None)
-    return model, _status(name, model, problem, "user")
+    keys = split_keys(choice.get("api_keys"), choice.get("api_key")) or _server_keys(name)
+    model, problem = _try(name, api_keys=keys, base_url=base_url or None)
+    return model, _status(name, model, problem, "user", keys=len(keys))
 
 
-def _status(name: str | None, model: object, problem: str | None, chosen_by: str) -> dict[str, Any]:
-    return {
+def _status(
+    name: str | None, model: object, problem: str | None, chosen_by: str, keys: int | None = None
+) -> dict[str, Any]:
+    status = {
         "model": name,
         "ready": model is not None,
         "problem": problem,
         "local": provider_of(name) == LOCAL,
         "chosen_by": chosen_by,
     }
+    if keys and keys > 1:
+        status["keys"] = keys
+    return status
 
 
 async def ask[Answer: BaseModel](
@@ -139,3 +231,24 @@ async def ask[Answer: BaseModel](
     options = {"method": settings.llm_structured_method} if settings.llm_structured_method else {}
     structured = model.with_structured_output(schema, **options)
     return await asyncio.wait_for(structured.ainvoke(messages), timeout or settings.llm_timeout_seconds)
+
+
+async def stream_text(
+    model: Any, messages: list[Message], timeout: float | None = None
+) -> AsyncIterator[str]:
+    """A plain-text answer, piece by piece as the model writes it.
+
+    `timeout` is for the wait on each piece, not the whole answer: a slow local
+    model that keeps writing is not cut off, one that stalls is."""
+    each = timeout or get_settings().llm_timeout_seconds
+    stream = model.astream(messages).__aiter__()
+    while True:
+        try:
+            chunk = await asyncio.wait_for(stream.__anext__(), each)
+        except StopAsyncIteration:
+            return
+        text = getattr(chunk, "content", chunk)
+        if isinstance(text, list):  # content blocks (Anthropic)
+            text = "".join(part.get("text", "") for part in text if isinstance(part, dict))
+        if text:
+            yield str(text)

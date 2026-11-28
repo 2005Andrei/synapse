@@ -1,6 +1,6 @@
 import * as React from "react";
 
-type Theme = "dark" | "light"; // | "secondary-light" | "system"
+type Theme = "dark" | "light" | "system";
 
 type ResolvedTheme = Exclude<Theme, "system">;
 
@@ -20,6 +20,7 @@ const COLOR_SCHEME_QUERY = "(prefers-color-scheme: dark)";
 export const THEME_VALUES: Theme[] = [
   "dark",
   "light",
+  "system",
   // "secondary-light",
 ];
 
@@ -83,7 +84,7 @@ function isEditableTarget(target: EventTarget | null) {
 
 export function ThemeProvider({
   children,
-  defaultTheme = "system",
+  defaultTheme = "dark",
   storageKey = "theme",
   disableTransitionOnChange = true,
   ...props

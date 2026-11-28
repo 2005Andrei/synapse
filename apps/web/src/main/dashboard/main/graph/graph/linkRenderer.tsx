@@ -77,6 +77,7 @@ export function getLinkColor(
     selectedNodeId,
     selectedLinkKey,
     hoveredLinkId,
+    colors = { gold: "#ffd166", idle: "#777777", faint: "#444444" },
 ) {
     const src = getLinkId(link.source);
     const tgt = getLinkId(link.target);
@@ -88,8 +89,8 @@ export function getLinkColor(
         selectedLinkKey === linkKey || hoveredLinkId === linkKey;
 
     if (isDirectlySelected) return "#00f5d4";
-    if (isSelectedNodeNeighbor) return "#ffd166";
-    return link.confidence < 0.5 ? "#444444" : "#777777";
+    if (isSelectedNodeNeighbor) return colors.gold;
+    return link.confidence < 0.5 ? colors.faint : colors.idle;
 }
 
 export function getLinkWidth(

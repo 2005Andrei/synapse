@@ -48,10 +48,19 @@ export type Run = {
     seed: Entity | null;
     origin: "user" | "auto";
     reason: string | null;
+    /** "investigation" (a search), or an agent's job about one: "review", "chat". */
+    kind?: "investigation" | "review" | "chat";
+    target_id?: string | null;
 };
 
 /** A model the user chose for their searches (kept in this browser). */
-export type LlmChoice = { model: string; api_key?: string; base_url?: string };
+export type LlmChoice = {
+    model: string;
+    api_key?: string;
+    /** Several keys of one provider (Groq), taken in turn by the server. */
+    api_keys?: string[];
+    base_url?: string;
+};
 
 /** Which chat model a run has, if any (apps/api: agents/llm.py). */
 export type LlmStatus = {
@@ -60,6 +69,40 @@ export type LlmStatus = {
     problem: string | null;
     local?: boolean;
     chosen_by?: "server" | "user";
+    /** How many API keys the model rotates through, when more than one. */
+    keys?: number;
+};
+
+/** One point an agent makes, with the sources it rests on. */
+export type InsightItem = {
+    text: string;
+    source_ids: string[];
+    /** A name the point is about (a party of a case). */
+    label?: string;
+    /** That name's node in the graph, when it has one. */
+    entity_id?: string | null;
+};
+
+/**
+ * What an agent concluded about entities of a graph (apps/api:
+ * agents/review.py). Every agent answers in this shape, so a node window
+ * shows them all without knowing which agent wrote what.
+ */
+export type Insight = {
+    id: string;
+    review_id: string;
+    kind: "node" | "case" | "tree" | "selection" | string;
+    agent: string;
+    entity_ids: string[];
+    title: string;
+    summary: string;
+    sections: { title: string; items: InsightItem[] }[];
+    prompt?: string | null;
+    model: string | null;
+    created_at: string;
+    depth?: number;
+    /** [n] in `summary` -> source id. */
+    sources?: Record<string, string>;
 };
 
 export type GraphPatch = {
@@ -125,4 +168,10 @@ export type RunEvent =
     | EventOf<"graph.patch", GraphPatch>
     | EventOf<"agent.skipped", { agent: string; reason: string }>
     | EventOf<"agent.message", { agent: string; text: string }>
-    | EventOf<"agent.leads", { agent: string; by: Lead["by"]; leads: Lead[] }>;
+    | EventOf<"agent.leads", { agent: string; by: Lead["by"]; leads: Lead[] }>
+    | EventOf<"node.insight", { insight: Insight }>
+    | EventOf<"chat.delta", { text: string }>
+    | EventOf<
+          "chat.message",
+          { text: string; model: string | null; sources: Record<string, string> }
+      >;

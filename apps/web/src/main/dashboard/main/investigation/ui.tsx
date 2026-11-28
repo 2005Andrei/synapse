@@ -1,23 +1,22 @@
 import type { ReactNode } from "react";
 import { cn } from "../../utils/util";
-import { ENTITY_COLORS } from "../graph/config";
 import type { Phase, RunState } from "../../providers/investigation/store";
 import { runProgress } from "../../providers/investigation/progress";
 
 export const PHASE_STYLE: Record<Phase, string> = {
-    starting: "text-[#ffd166]",
-    queued: "text-[#ffd166]",
-    running: "text-[#00d2ff]",
-    completed: "text-[#69ff94]",
-    failed: "text-[#f16035]",
+    starting: "text-gold",
+    queued: "text-gold",
+    running: "text-aqua",
+    completed: "text-mint",
+    failed: "text-coral",
 };
 
 const BAR_STYLE: Record<Phase, string> = {
-    starting: "bg-[#ffd166]",
-    queued: "bg-[#ffd166]",
-    running: "bg-[#00d2ff]",
-    completed: "bg-[#69ff94]",
-    failed: "bg-[#f16035]",
+    starting: "bg-gold",
+    queued: "bg-gold",
+    running: "bg-aqua",
+    completed: "bg-mint",
+    failed: "bg-coral",
 };
 
 export const seconds = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
@@ -35,8 +34,8 @@ export function Section({
     children: ReactNode;
 }) {
     return (
-        <div className="border-t border-[#333] pt-3">
-            <div className="mb-2 uppercase tracking-[1px] text-[#888]">
+        <div className="border-t border-ink/15 pt-3">
+            <div className="mb-2 uppercase tracking-[1px] text-muted-foreground">
                 {title}
             </div>
             {children}
@@ -45,7 +44,7 @@ export function Section({
 }
 
 export function Empty({ children }: { children: ReactNode }) {
-    return <div className="py-6 text-center text-[#888]">{children}</div>;
+    return <div className="py-6 text-center text-muted-foreground">{children}</div>;
 }
 
 export function ProgressBar({
@@ -62,7 +61,7 @@ export function ProgressBar({
     return (
         <div className={cn("flex items-center gap-3", className)}>
             <div
-                className="h-1 flex-1 overflow-hidden rounded-full bg-white/10"
+                className="h-1 flex-1 overflow-hidden rounded-full bg-ink/10"
                 role="progressbar"
                 aria-valuemin={0}
                 aria-valuemax={100}
@@ -77,7 +76,7 @@ export function ProgressBar({
                 />
             </div>
             {!compact && (
-                <span className="w-8 shrink-0 text-right text-[10px] tabular-nums text-[#aaa]">
+                <span className="w-8 shrink-0 text-right text-[10px] tabular-nums text-foreground/70">
                     {percent}%
                 </span>
             )}
@@ -85,19 +84,26 @@ export function ProgressBar({
     );
 }
 
+const TYPE_VAR: Record<string, string> = {
+    Person: "var(--e-person)",
+    Organization: "var(--e-org)",
+    Document: "var(--e-doc)",
+    "Court case": "var(--e-doc)",
+    GeographicTies: "var(--e-geo)",
+    DigitalTrail: "var(--e-digital)",
+};
+
 export function TypeBadge({ type }: { type: string }) {
     const color =
-        (ENTITY_COLORS as Record<string, string>)[type] ??
-        (type === "Fact" || type === "Relation"
-            ? "#9aa0a6"
-            : ENTITY_COLORS.Default);
+        TYPE_VAR[type] ??
+        (type === "Fact" || type === "Relation" ? "var(--muted-foreground)" : "var(--foreground)");
     return (
         <span
             className="inline-block whitespace-nowrap rounded-full border px-2 py-px text-[10px]"
             style={{
                 color,
-                borderColor: `${color}66`,
-                backgroundColor: `${color}14`,
+                borderColor: `color-mix(in oklab, ${color} 40%, transparent)`,
+                backgroundColor: `color-mix(in oklab, ${color} 8%, transparent)`,
             }}
         >
             {type}

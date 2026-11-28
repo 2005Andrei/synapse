@@ -18,7 +18,7 @@ export default function Leads({ run }: { run: RunState }) {
 
     return (
         <div className="flex flex-col gap-3">
-            <div className="text-[#aaa]">
+            <div className="text-foreground/70">
                 People and companies worth a search of their own. The people who
                 run a searched company come first, and the most senior of them
                 is searched automatically. Results join this graph; you can
@@ -41,21 +41,21 @@ export default function Leads({ run }: { run: RunState }) {
                     return (
                         <div
                             key={lead.entity_id}
-                            className="flex items-start justify-between gap-3 border-b border-[#2a2a2a] pb-2"
+                            className="flex items-start justify-between gap-3 border-b border-ink/15 pb-2"
                         >
                             <div className="min-w-0">
                                 <div className="flex flex-wrap items-center gap-2">
-                                    <span className="break-words text-white">
+                                    <span className="break-words text-ink">
                                         {lead.query}
                                     </span>
                                     <TypeBadge type={lead.entity_type} />
                                     {lead.role && (
-                                        <span className="text-[10px] uppercase tracking-[1px] text-[#69ff94]">
+                                        <span className="text-[10px] uppercase tracking-[1px] text-mint">
                                             {lead.role}
                                         </span>
                                     )}
                                 </div>
-                                <div className="mt-0.5 text-[#888]">
+                                <div className="mt-0.5 text-muted-foreground">
                                     {lead.reason}
                                 </div>
                             </div>
@@ -63,7 +63,7 @@ export default function Leads({ run }: { run: RunState }) {
                                 type="button"
                                 disabled={Boolean(child) || waiting || !entity}
                                 onClick={() => entity && expand(run.key, entity)}
-                                className="no-drag shrink-0 cursor-pointer rounded border border-[#ffd166]/60 px-2 py-1 text-[#ffd166] hover:bg-[#ffd166]/10 disabled:cursor-default disabled:border-[#444] disabled:text-[#666] disabled:hover:bg-transparent"
+                                className="no-drag shrink-0 cursor-pointer rounded border border-gold/60 px-2 py-1 text-gold hover:bg-gold/10 disabled:cursor-default disabled:border-ink/20 disabled:text-foreground/45 disabled:hover:bg-transparent"
                             >
                                 {child
                                     ? isLive(child.phase)
@@ -83,7 +83,7 @@ export default function Leads({ run }: { run: RunState }) {
             {run.notes.length > 0 && (
                 <Section title="Agent log">
                     {run.notes.map((note) => (
-                        <div key={note} className="text-[#aaa]">
+                        <div key={note} className="text-foreground/70">
                             {note}
                         </div>
                     ))}

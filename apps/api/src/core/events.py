@@ -47,6 +47,12 @@ class EventType(StrEnum):
     # The pipeline started another search by itself (data: {"run": Run, "reason"}).
     RUN_SPAWNED = "run.spawned"
 
+    # What a reviewing agent concluded about entities (data: {"insight": ...}).
+    NODE_INSIGHT = "node.insight"
+    # A chat answer as it is written ({"text": piece}), then whole ({"text"}).
+    CHAT_DELTA = "chat.delta"
+    CHAT_MESSAGE = "chat.message"
+
 
 TERMINAL = frozenset({EventType.RUN_COMPLETED, EventType.RUN_FAILED})
 

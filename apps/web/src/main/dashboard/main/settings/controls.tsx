@@ -32,7 +32,7 @@ export function Group({
                     {action}
                 </div>
             )}
-            <div className="divide-y divide-white/[0.06] overflow-hidden rounded-xl border border-white/10 bg-white/[0.025]">
+            <div className="divide-y divide-ink/[0.06] overflow-hidden rounded-xl border border-ink/10 bg-ink/[0.025]">
                 {children}
             </div>
         </section>
@@ -98,10 +98,10 @@ export function Switch({
             aria-label={label}
             onClick={() => onChange(!checked)}
             className={cn(
-                "relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/60",
+                "relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink/60",
                 checked
-                    ? "border-white/80 bg-white"
-                    : "border-white/15 bg-white/10 hover:bg-white/15",
+                    ? "border-ink/80 bg-ink"
+                    : "border-ink/15 bg-ink/10 hover:bg-ink/15",
             )}
         >
             <span
@@ -109,7 +109,7 @@ export function Switch({
                     "inline-block h-3.5 w-3.5 rounded-full shadow transition-transform duration-200",
                     checked
                         ? "translate-x-[18px] bg-background"
-                        : "translate-x-[3px] bg-white/70",
+                        : "translate-x-[3px] bg-ink/70",
                 )}
             />
         </button>
@@ -155,14 +155,14 @@ export function Slider({
                     }}
                     className={cn(
                         "h-1.5 flex-1 cursor-pointer appearance-none rounded-full outline-none",
-                        "[&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-background [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:shadow-md [&::-webkit-slider-thumb]:transition-transform hover:[&::-webkit-slider-thumb]:scale-110",
-                        "[&::-moz-range-track]:bg-transparent [&::-moz-range-thumb]:h-3.5 [&::-moz-range-thumb]:w-3.5 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-background [&::-moz-range-thumb]:bg-white",
-                        "focus-visible:[&::-webkit-slider-thumb]:ring-2 focus-visible:[&::-webkit-slider-thumb]:ring-white/50",
+                        "[&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-background [&::-webkit-slider-thumb]:bg-ink [&::-webkit-slider-thumb]:shadow-md [&::-webkit-slider-thumb]:transition-transform hover:[&::-webkit-slider-thumb]:scale-110",
+                        "[&::-moz-range-track]:bg-transparent [&::-moz-range-thumb]:h-3.5 [&::-moz-range-thumb]:w-3.5 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-background [&::-moz-range-thumb]:bg-ink",
+                        "focus-visible:[&::-webkit-slider-thumb]:ring-2 focus-visible:[&::-webkit-slider-thumb]:ring-ink/50",
                     )}
                 />
                 <output
                     htmlFor={id}
-                    className="min-w-12 rounded-md border border-white/10 bg-white/5 px-2 py-0.5 text-center font-mono text-xs tabular-nums text-foreground/90"
+                    className="min-w-12 rounded-md border border-ink/10 bg-ink/5 px-2 py-0.5 text-center font-mono text-xs tabular-nums text-foreground/90"
                 >
                     {format(value)}
                 </output>
@@ -192,7 +192,7 @@ export function Segmented<T extends string | number>({
         <div
             role="radiogroup"
             aria-label={label}
-            className="inline-flex rounded-lg border border-white/10 bg-white/[0.04] p-0.5"
+            className="inline-flex rounded-lg border border-ink/10 bg-ink/[0.04] p-0.5"
         >
             {options.map((o) => {
                 const active = o.value === value;
@@ -206,7 +206,7 @@ export function Segmented<T extends string | number>({
                         className={cn(
                             "cursor-pointer rounded-md px-3 py-1 text-xs font-medium transition-all",
                             active
-                                ? "bg-white text-background shadow-sm"
+                                ? "bg-ink text-background shadow-sm"
                                 : "text-foreground/55 hover:text-foreground",
                         )}
                     >
@@ -237,7 +237,7 @@ export function ResetButton({ onClick }: { onClick: () => void }) {
         <button
             type="button"
             onClick={onClick}
-            className="cursor-pointer rounded-md px-2 py-1 text-xs text-foreground/45 transition-colors hover:bg-white/5 hover:text-foreground"
+            className="cursor-pointer rounded-md px-2 py-1 text-xs text-foreground/45 transition-colors hover:bg-ink/5 hover:text-foreground"
         >
             Reset to defaults
         </button>

@@ -27,24 +27,24 @@ export default function Files({ run }: { run: RunState }) {
         <div className="flex flex-col gap-4">
             {groups.map(([publisher, sources]) => (
                 <div key={publisher}>
-                    <div className="mb-1 flex justify-between border-b border-[#333] pb-1 uppercase tracking-[1px] text-[#888]">
+                    <div className="mb-1 flex justify-between border-b border-ink/15 pb-1 uppercase tracking-[1px] text-muted-foreground">
                         <span>{publisher}</span>
                         <span>{sources.length}</span>
                     </div>
                     {sources.map((source) => (
                         <div
                             key={source.id}
-                            className="border-b border-[#2a2a2a] py-2"
+                            className="border-b border-ink/15 py-2"
                         >
-                            <div className="text-white">{source.title}</div>
+                            <div className="text-ink">{source.title}</div>
                             {source.content &&
                                 !source.content.startsWith("{") &&
                                 !source.content.startsWith("[") && (
-                                    <div className="mt-0.5 line-clamp-2 text-[#aaa]">
+                                    <div className="mt-0.5 line-clamp-2 text-foreground/70">
                                         {source.content}
                                     </div>
                                 )}
-                            <div className="mt-1 flex items-center justify-between gap-3 text-[#888]">
+                            <div className="mt-1 flex items-center justify-between gap-3 text-muted-foreground">
                                 <span className="shrink-0">
                                     {source.published_at ?? "no date"}
                                 </span>

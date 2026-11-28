@@ -19,6 +19,11 @@ import {
 import NodeMenu, { SEARCHABLE } from "./NodeMenu";
 import { useWM } from "../../utils/store";
 import { shorten } from "../../utils/util";
+import { SIGNAL, useResolvedTheme } from "../../utils/theme";
+import { useAgents } from "../../providers/agents/store";
+import { openNodeWindow } from "./open";
+import SelectionBar from "./SelectionBar";
+import { openChatWindow } from "../agents/open";
 import {
     divide,
     identityLabel,
@@ -34,7 +39,7 @@ function sourcesOf(link) {
     return (link.sourceIds || [])
         .map((id) => known[id])
         .filter(Boolean)
-        .map((source) => ({ title: source.title, url: source.url }));
+        .map((source) => ({ id: source.id, title: source.title, url: source.url }));
 }
 
 export default function Graph() {
@@ -54,6 +59,10 @@ export default function Graph() {
 
     const run = useActiveRun();
     const allRuns = useInvestigation((s) => s.runs);
+    const theme = useResolvedTheme();
+    const colors = SIGNAL[theme];
+    const picked = useAgents((s) => (run ? s.selection[run.key] : undefined));
+    const pickedSet = useMemo(() => new Set(picked ?? []), [picked]);
     const closeMenu = useCallback(() => setMenu(null), []);
     const live = run !== null;
     const liveEntities = run?.entities;
@@ -112,7 +121,7 @@ export default function Graph() {
             });
             const scale = (w / 2 - 16) / maxCoord;
 
-            ctx.strokeStyle = "rgba(255, 255, 255, 0.08)";
+            ctx.strokeStyle = `rgba(${colors.ink}, 0.1)`;
             ctx.lineWidth = 1;
             ctx.beginPath();
             ctx.arc(centerX, centerY, w * 0.44, 0, Math.PI * 2);
@@ -124,7 +133,7 @@ export default function Graph() {
                 const px = centerX + node.x * scale;
                 const py = centerY + node.z * scale;
 
-                ctx.fillStyle = node.color || "#ffffff";
+                ctx.fillStyle = node.color || colors.aqua;
                 ctx.beginPath();
                 ctx.arc(
                     px,
@@ -146,7 +155,7 @@ export default function Graph() {
                 const fovSpread = 0.45;
                 const viewDist = 26;
 
-                ctx.fillStyle = "rgba(0, 210, 255, 0.18)";
+                ctx.fillStyle = `${colors.aqua}2e`;
                 ctx.beginPath();
                 ctx.moveTo(camX, camY);
                 ctx.arc(
@@ -159,12 +168,12 @@ export default function Graph() {
                 ctx.closePath();
                 ctx.fill();
 
-                ctx.fillStyle = "#00d2ff";
+                ctx.fillStyle = colors.aqua;
                 ctx.beginPath();
                 ctx.arc(camX, camY, 3.5, 0, Math.PI * 2);
                 ctx.fill();
 
-                ctx.strokeStyle = "rgba(255, 255, 255, 0.4)";
+                ctx.strokeStyle = `rgba(${colors.ink}, 0.45)`;
                 ctx.beginPath();
                 ctx.arc(tgtX, tgtY, 3, 0, Math.PI * 2);
                 ctx.stroke();
@@ -175,7 +184,7 @@ export default function Graph() {
 
         animationFrameId = requestAnimationFrame(renderMinimap);
         return () => cancelAnimationFrame(animationFrameId);
-    }, [graphData, selectedNode]);
+    }, [graphData, selectedNode, colors]);
 
     const handleMinimapMouseDown = (e) => {
         isDraggingMinimap.current = true;
@@ -224,24 +233,22 @@ export default function Graph() {
 
     const openWindow = useWM((s) => s.openWindow);
 
-    const handleNodeClick = useCallback((node) => {
+    const handleNodeClick = useCallback((node: any, event?: MouseEvent) => {
+        const { activeKey, runs } = useInvestigation.getState();
+        // Ctrl / Shift / Cmd-click picks nodes for the agents instead of opening them.
+        if (event && (event.ctrlKey || event.shiftKey || event.metaKey) && activeKey) {
+            useAgents.getState().toggleSelected(activeKey, node.id);
+            return;
+        }
         setSelectedNode(node);
 
-        openWindow({
-            id: `node:${node.id}`,
-            kind: "nodeInfo",
-            title: shorten(node.label, 38),
-            x: 0.2,
-            y: 0.08,
-            width: null,
-            height: null,
-            props: {
-                label: node.label,
-                type: node.type,
-                color: node.color,
-                description: node.description,
-                attributes: node.attributes,
-            },
+        const entity = activeKey ? runs[activeKey]?.entities[node.id] : null;
+        openNodeWindow(activeKey && entity ? activeKey : null, entity ?? {
+            id: node.id,
+            type: node.type,
+            description: node.description,
+            aliases: [node.label],
+            attributes: node.attributes ?? {},
         });
 
         if (!graphRef.current) return;
@@ -281,6 +288,9 @@ export default function Graph() {
             width: null,
             height: null,
             props: {
+                runKey: useInvestigation.getState().activeKey,
+                sourceId: getLinkId(link.source),
+                targetId: getLinkId(link.target),
                 label: link.label ? link.label : "Link",
                 color: link.color,
                 sourceLabel: from,
@@ -373,6 +383,30 @@ export default function Graph() {
                     }
                     onDetails={() => handleNodeClick(menu.node)}
                     onClose={closeMenu}
+                    agents={
+                        run?.runId
+                            ? {
+                                  picked: pickedSet.has(menu.node.id),
+                                  review: () => useAgents.getState().review(run.key, "node", [menu.node.id]),
+                                  tree: (depth) =>
+                                      useAgents.getState().review(run.key, "tree", [menu.node.id], { depth }),
+                                  toggle: () => useAgents.getState().toggleSelected(run.key, menu.node.id),
+                                  neighbours: () => {
+                                      const ids = new Set([...(picked ?? []), menu.node.id]);
+                                      for (const l of graphData.links as any[]) {
+                                          const a = getLinkId(l.source), b = getLinkId(l.target);
+                                          if (a === menu.node.id) ids.add(b);
+                                          if (b === menu.node.id) ids.add(a);
+                                      }
+                                      useAgents.getState().setSelection(run.key, [...ids]);
+                                  },
+                                  chat: () => {
+                                      useAgents.getState().setSelection(run.key, [...new Set([...(picked ?? []), menu.node.id])]);
+                                      openChatWindow();
+                                  },
+                              }
+                            : null
+                    }
                 />
             )}
             <ForceGraph3D
@@ -390,6 +424,7 @@ export default function Graph() {
                         node,
                         selectedNode?.id === node.id,
                         hoveredNode?.id === node.id,
+                        pickedSet.has(node.id),
                     )
                 }
                 onLinkClick={handleLinkClick}
@@ -397,7 +432,7 @@ export default function Graph() {
                 linkWidth={0.3}
                 linkHoverPrecision={8}
                 linkColor={(link) =>
-                    getLinkColor(link, selectedNode?.id, null, hoveredLinkId)
+                    getLinkColor(link, selectedNode?.id, null, hoveredLinkId, colors)
                 }
                 linkOpacity={0.7}
                 linkDirectionalParticles={(link) => {
@@ -421,6 +456,8 @@ export default function Graph() {
                 }
             />
 
+            {run && picked?.length ? <SelectionBar run={run} ids={picked} /> : null}
+
             {focused && (
                 <button
                     type="button"
@@ -428,18 +465,18 @@ export default function Graph() {
                         useInvestigation.getState().setFocus(run.key, null)
                     }
                     title="Show the whole graph again"
-                    className="absolute bottom-10 left-1/2 z-10 -translate-x-1/2 cursor-pointer rounded-full border border-white/20 bg-[rgba(15,15,20,0.85)] px-4 py-1.5 font-mono text-[11px] text-white backdrop-blur-[12px] hover:border-white/50"
+                    className="absolute bottom-10 left-1/2 z-10 -translate-x-1/2 cursor-pointer rounded-full border border-ink/20 bg-popover/85 px-4 py-1.5 font-mono text-[11px] text-ink backdrop-blur-[12px] hover:border-ink/50"
                 >
-                    <span className="mr-2 uppercase tracking-[1px] text-[#ffd166]">
+                    <span className="mr-2 uppercase tracking-[1px] text-gold">
                         {identityLabel(focused.identity)}
                     </span>
                     {shorten(focused.identity.name, 40)}
-                    <span className="ml-3 text-[#888]">show all ✕</span>
+                    <span className="ml-3 text-muted-foreground">show all ✕</span>
                 </button>
             )}
 
-            <div className="absolute bottom-10 left-6 w-[210px] h-[150px] bg-[rgba(15,15,20,0.85)] border border-white/15 rounded-xl backdrop-blur-[12px] shadow-[0_8px_32px_rgba(0,0,0,0.5)] z-10 flex flex-col items-center justify-center select-none">
-                <div className="absolute top-2 left-[10px] text-[9px] font-bold tracking-[0.8px] text-white/50 uppercase font-mono pointer-events-none">
+            <div className="absolute bottom-10 left-6 w-[210px] h-[150px] bg-popover/85 border border-ink/15 rounded-xl backdrop-blur-[12px] shadow-[0_8px_32px_rgba(0,0,0,0.5)] z-10 flex flex-col items-center justify-center select-none">
+                <div className="absolute top-2 left-[10px] text-[9px] font-bold tracking-[0.8px] text-ink/50 uppercase font-mono pointer-events-none">
                     Minimap
                 </div>
 

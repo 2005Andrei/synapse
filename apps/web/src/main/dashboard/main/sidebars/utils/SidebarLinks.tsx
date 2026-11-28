@@ -83,7 +83,7 @@ export const SidebarLinks = ({ data }: { data: linkEntry[] }) => {
                                     initial={{ opacity: 0 }}
                                     animate={{ opacity: 1 }}
                                     exit={{ opacity: 0 }}
-                                    className="absolute inset-0 h-full w-full rounded-md bg-neutral-800/30 cursor-pointer"
+                                    className="absolute inset-0 h-full w-full rounded-md bg-ink/10 cursor-pointer"
                                 />
                             )}
 
@@ -136,7 +136,7 @@ export const SidebarLinks = ({ data }: { data: linkEntry[] }) => {
                                         }}
                                         className="overflow-hidden"
                                     >
-                                        <div className="flex flex-col ml-[2.25rem] mt-1 gap-1 border-l border-neutral-800 pl-3">
+                                        <div className="flex flex-col ml-[2.25rem] mt-1 gap-1 border-l border-ink/15 pl-3">
                                             {item.subprojects!.map(
                                                 (sub, subIdx) => (
                                                     <a
@@ -146,7 +146,7 @@ export const SidebarLinks = ({ data }: { data: linkEntry[] }) => {
                                                             "hover:cursor-pointer block py-1.5 transition-colors duration-150 text-left",
                                                             sub.isActive
                                                                 ? "text-highlight font-semibold"
-                                                                : "text-neutral-400 hover:text-highlight",
+                                                                : "text-muted-foreground hover:text-highlight",
                                                         )}
                                                     >
                                                         {sub.label}

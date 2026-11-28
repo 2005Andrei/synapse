@@ -4,15 +4,19 @@ import asyncio
 import logging
 from typing import Any
 
+from agents import review as agents
 from agents.llm import resolve as resolve_model
 from agents.state import PipelineContext
 from core.config import get_settings
 from core.events import EventBus, EventType
 from core.runs import Run, RunStatus, RunStore, utcnow
+from core.store import Store
 
 log = logging.getLogger(__name__)
 
 RUN_INVESTIGATION = "run_investigation"
+RUN_REVIEW = "run_review"
+RUN_CHAT = "run_chat"
 
 
 async def run_investigation(ctx: dict[str, Any], run_id: str) -> dict[str, Any]:
@@ -48,9 +52,16 @@ async def run_investigation(ctx: dict[str, Any], run_id: str) -> dict[str, Any]:
     heartbeat = asyncio.create_task(_heartbeat(runs, run_id))
 
     try:
+        store: Store | None = ctx.get("store")
         final = await ctx["graph"].ainvoke(
             {"run_id": run_id, "query": run.query, "scrapers": run.scrapers, "seed": run.seed},
-            context=PipelineContext(emit=emit, settings=get_settings(), model=model, llm=llm),
+            context=PipelineContext(
+                emit=emit,
+                settings=get_settings(),
+                model=model,
+                llm=llm,
+                keep_sources=store.keep_sources if store else None,
+            ),
         )
     except asyncio.CancelledError:
         # Job timeout or worker shutdown. Shielded so the frontend still hears
@@ -117,6 +128,71 @@ async def _follow_top_officer(
     await ctx["redis"].enqueue_job(RUN_INVESTIGATION, child.id, _job_id=child.id)
     # On the parent's stream, before it completes: this is how the browser learns of the child.
     await bus.publish(run.id, EventType.RUN_SPAWNED, {"run": child.model_dump(mode="json"), "reason": reason})
+
+
+async def run_review(ctx: dict[str, Any], run_id: str) -> dict[str, Any]:
+    """An agent reviews part of an investigation's graph on request."""
+    return await _agent_job(ctx, run_id, agents.run_review)
+
+
+async def run_chat(ctx: dict[str, Any], run_id: str) -> dict[str, Any]:
+    """One chat answer about an investigation's graph, streamed."""
+    return await _agent_job(ctx, run_id, agents.run_chat)
+
+
+async def _agent_job(ctx: dict[str, Any], run_id: str, work: Any) -> dict[str, Any]:
+    """What a review and a chat share: the model, the graph the browser sent
+    plus the full source texts, a heartbeat, and the end on the event stream."""
+    runs: RunStore = ctx["runs"]
+    bus: EventBus = ctx["bus"]
+    store: Store = ctx["store"]
+
+    run = await runs.get(run_id)
+    if run is None:
+        return {}
+
+    async def emit(type: str, data: dict[str, Any]) -> None:
+        await bus.publish(run_id, type, data)
+
+    await runs.beat(run_id)
+    await runs.update(run_id, status=RunStatus.RUNNING, started_at=utcnow())
+    secret = await runs.take_secret(run_id)
+    payload = await store.take_payload(run_id) or {}
+    choice = {"model": run.llm, **(secret or {})} if run.llm else None
+    model, llm = await asyncio.to_thread(resolve_model, choice)
+    await emit(EventType.RUN_STARTED, {"query": run.query, "scrapers": [], "llm": llm, "kind": run.kind})
+    heartbeat = asyncio.create_task(_heartbeat(runs, run_id))
+
+    async def keep(insight: dict[str, Any]) -> None:
+        if run.target_id:
+            await store.add_insight(run.target_id, insight)
+
+    try:
+        graph = payload.get("graph") or {}
+        full = await store.sources([str(s["id"]) for s in graph.get("sources") or []])
+        context = agents.ReviewContext(
+            emit=emit, settings=get_settings(), model=model, llm=llm, review_id=run_id, keep=keep
+        )
+        stats = await work(context, payload, full)
+    except asyncio.CancelledError:
+        await asyncio.shield(_fail(runs, bus, run_id, "cancelled (timeout or worker shutdown)"))
+        raise
+    except Exception as exc:
+        log.warning("%s %s failed", run.kind, run_id, exc_info=not isinstance(exc, agents.NoModel))
+        await _fail(runs, bus, run_id, agents.why(exc, llm))
+        return {}
+    finally:
+        heartbeat.cancel()
+        await asyncio.shield(runs.stop_beating(run_id))
+
+    await runs.update(run_id, status=RunStatus.COMPLETED, finished_at=utcnow(), stats=stats)
+    await emit(EventType.RUN_COMPLETED, stats)
+    return stats
+
+
+async def _fail(runs: RunStore, bus: EventBus, run_id: str, error: str) -> None:
+    await runs.update(run_id, status=RunStatus.FAILED, finished_at=utcnow(), error=error)
+    await bus.publish(run_id, EventType.RUN_FAILED, {"error": error})
 
 
 async def _heartbeat(runs: RunStore, run_id: str) -> None:

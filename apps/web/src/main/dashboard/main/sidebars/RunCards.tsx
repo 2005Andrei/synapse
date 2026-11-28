@@ -16,16 +16,16 @@ function FurtherSearches({ parentKey }: { parentKey: string }) {
     if (children.length === 0) return null;
 
     return (
-        <div className="mt-3 flex flex-col gap-2 border-t border-white/10 pt-2">
+        <div className="mt-3 flex flex-col gap-2 border-t border-ink/10 pt-2">
             {children.map((child) => {
                 const { percent, text } = runProgress(child);
                 return (
                     <div key={child.key} title={child.reason ?? text}>
                         <div className="flex items-baseline justify-between gap-2 text-xs">
-                            <span className="min-w-0 truncate text-neutral-300">
+                            <span className="min-w-0 truncate text-foreground/80">
                                 ↳ {child.query}
                                 {child.origin === "auto" && (
-                                    <span className="ml-1.5 text-[10px] uppercase tracking-[1px] text-neutral-500">
+                                    <span className="ml-1.5 text-[10px] uppercase tracking-[1px] text-foreground/50">
                                         auto
                                     </span>
                                 )}
@@ -34,8 +34,8 @@ function FurtherSearches({ parentKey }: { parentKey: string }) {
                                 className={cn(
                                     "shrink-0 tabular-nums",
                                     child.phase === "failed"
-                                        ? "text-[#f16035]"
-                                        : "text-neutral-500",
+                                        ? "text-coral"
+                                        : "text-foreground/50",
                                 )}
                             >
                                 {child.phase === "failed"
@@ -73,8 +73,8 @@ function RunCard({ runKey }: { runKey: string }) {
             className={cn(
                 "group cursor-pointer rounded-xl border px-4 py-3 text-left transition-colors",
                 active
-                    ? "border-white/50 bg-white/5"
-                    : "border-white/15 hover:border-white/30",
+                    ? "border-ink/50 bg-ink/5"
+                    : "border-ink/15 hover:border-ink/30",
             )}
         >
             <div className="flex items-start justify-between gap-2">
@@ -93,7 +93,7 @@ function RunCard({ runKey }: { runKey: string }) {
                             : "Dismiss"
                     }
                     aria-label="Dismiss"
-                    className="shrink-0 cursor-pointer rounded p-0.5 text-neutral-500 opacity-0 hover:text-white group-hover:opacity-100 focus:opacity-100"
+                    className="shrink-0 cursor-pointer rounded p-0.5 text-foreground/50 opacity-0 hover:text-ink group-hover:opacity-100 focus:opacity-100"
                 >
                     <X size={12} />
                 </button>
@@ -102,8 +102,8 @@ function RunCard({ runKey }: { runKey: string }) {
                 className={cn(
                     "mt-1 truncate text-xs",
                     run.phase === "failed"
-                        ? "text-[#f16035]"
-                        : "text-neutral-400",
+                        ? "text-coral"
+                        : "text-muted-foreground",
                 )}
                 title={text}
             >
@@ -124,20 +124,20 @@ export default function RunCards() {
     useEffect(() => void useInvestigation.getState().restore(), []);
 
     return (
-        <div className="mt-4 flex min-h-0 flex-1 flex-col border-t border-white/15 pt-4">
+        <div className="mt-4 flex min-h-0 flex-1 flex-col border-t border-ink/15 pt-4">
             <div className="mb-3 flex items-center gap-2 px-2 text-[11px] font-semibold uppercase tracking-[1px]">
                 Searches
                 <span
                     className={cn(
                         "size-2 rounded-full",
-                        busy ? "animate-pulse bg-[#69ff94]" : "bg-neutral-600",
+                        busy ? "animate-pulse bg-mint" : "bg-ink/30",
                     )}
                     title={busy ? "Workers are running" : "Idle"}
                 />
             </div>
-            <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-1 [scrollbar-color:#444_transparent] [scrollbar-width:thin]">
+            <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-1 [scrollbar-color:var(--border)_transparent] [scrollbar-width:thin]">
                 {order.length === 0 && (
-                    <div className="px-2 text-xs text-neutral-500">
+                    <div className="px-2 text-xs text-foreground/50">
                         Searches you start show up here with their progress.
                     </div>
                 )}

@@ -1,3 +1,4 @@
+import { useTheme } from "../../../../../components/theme-provider";
 import { useWM } from "../../utils/store";
 import { Group, Row, Segmented, Slider, Switch } from "./controls";
 import { useSettings } from "./store";
@@ -383,5 +384,25 @@ export function DataSettings() {
                 </Row>
             </Group>
         </>
+    );
+}
+
+export function AppearanceSettings() {
+    const { theme, setTheme } = useTheme();
+    return (
+        <Group title="Theme">
+            <Row label="Colour theme" hint="System follows your operating system.">
+                <Segmented
+                    label="Colour theme"
+                    value={theme as "dark" | "light" | "system"}
+                    onChange={setTheme}
+                    options={[
+                        { value: "dark", label: "Dark" },
+                        { value: "light", label: "Light" },
+                        { value: "system", label: "System" },
+                    ]}
+                />
+            </Row>
+        </Group>
     );
 }

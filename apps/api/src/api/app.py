@@ -11,6 +11,7 @@ from core.config import get_settings
 from core.events import EventBus
 from core.redis import arq_redis_settings, create_redis
 from core.runs import RunStore
+from core.store import Store
 
 
 @asynccontextmanager
@@ -22,6 +23,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.queue = queue  # job queue (arq)
     app.state.runs = RunStore(redis)
     app.state.bus = EventBus(redis)
+    app.state.store = Store(redis)
 
     yield
 

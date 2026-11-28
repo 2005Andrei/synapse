@@ -8,7 +8,8 @@ from core.config import get_settings
 from core.events import EventBus
 from core.redis import arq_redis_settings, create_redis
 from core.runs import RunStore
-from workers.tasks import run_investigation
+from core.store import Store
+from workers.tasks import run_chat, run_investigation, run_review
 
 settings = get_settings()
 
@@ -20,6 +21,7 @@ async def startup(ctx: dict[str, Any]) -> None:
     ctx["data_redis"] = create_redis()
     ctx["runs"] = RunStore(ctx["data_redis"])
     ctx["bus"] = EventBus(ctx["data_redis"])
+    ctx["store"] = Store(ctx["data_redis"])
     ctx["graph"] = build_graph()
 
 
@@ -28,7 +30,7 @@ async def shutdown(ctx: dict[str, Any]) -> None:
 
 
 class WorkerSettings:
-    functions = [run_investigation]
+    functions = [run_investigation, run_review, run_chat]
     redis_settings = arq_redis_settings()
     on_startup = startup
     on_shutdown = shutdown

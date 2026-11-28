@@ -59,7 +59,21 @@ class Settings(BaseSettings):
     # by then is left for the next search; the job timeout is never reached.
     llm_local_budget_seconds: float = 480
     llm_max_source_chars: int = 20_000
+    # CPU threads a local model may use (Ollama `num_thread`); unset = Ollama
+    # decides, which on a laptop is every core.
+    llm_local_threads: int | None = None
+    # Most tokens one answer of a local model may have (Ollama `num_predict`).
+    # Small models asked for JSON sometimes never stop; this makes them.
+    llm_local_max_tokens: int = 1200
+    # Groq keys of the server, comma separated. Several keys are taken in
+    # turn, and a key that is rate-limited hands the call to the next one.
+    groq_api_keys: str = ""
     max_agent_iterations: int = 3
+
+    # Reviews on request (agents/review.py): how many entities one tree
+    # review reads, for a cloud and for a local model.
+    review_max_nodes: int = 12
+    review_local_max_nodes: int = 4
     # How many follow-up searches the discovery stage proposes per run.
     max_leads: int = 6
 

@@ -97,24 +97,24 @@ function MiniChart({
     return (
         <div className="mb-3">
             <div className="flex items-baseline justify-between gap-2">
-                <span className="text-[10px] uppercase tracking-[1px] text-[#898781]">
+                <span className="text-[10px] uppercase tracking-[1px] text-muted-foreground">
                     {measure.label}
                 </span>
-                <span className="text-[#f0efec]">
+                <span className="text-foreground">
                     {format(values[index], measure.money, currency)}
-                    <span className="ml-1.5 text-[10px] text-[#898781]">
+                    <span className="ml-1.5 text-[10px] text-muted-foreground">
                         {years[index].year}
                     </span>
                 </span>
             </div>
             <div
                 className={cn(
-                    "h-[14px] text-right text-[10px] text-[#898781]",
+                    "h-[14px] text-right text-[10px] text-muted-foreground",
                     delta &&
                         measure.upIsGood !== null &&
                         (delta.up === measure.upIsGood
-                            ? "text-[#0ca30c]"
-                            : "text-[#e66767]"),
+                            ? "text-mint"
+                            : "text-rose"),
                 )}
             >
                 {delta?.text}
@@ -156,7 +156,7 @@ function MiniChart({
                                             i === index
                                                 ? "brightness-125"
                                                 : "opacity-70",
-                                            "group-focus-visible:ring-1 group-focus-visible:ring-white/60",
+                                            "group-focus-visible:ring-1 group-focus-visible:ring-ink/60",
                                         )}
                                         style={{
                                             background:
@@ -168,7 +168,7 @@ function MiniChart({
                                     />
                                 )}
                                 <div
-                                    className="absolute inset-x-0 h-px bg-[#383835]"
+                                    className="absolute inset-x-0 h-px bg-ink/15"
                                     style={{ top: zero }}
                                 />
                             </div>
@@ -176,8 +176,8 @@ function MiniChart({
                                 className={cn(
                                     "mt-1 text-center text-[10px] tabular-nums",
                                     i === index
-                                        ? "text-[#f0efec]"
-                                        : "text-[#898781]",
+                                        ? "text-foreground"
+                                        : "text-muted-foreground",
                                 )}
                             >
                                 {years.length > 6
@@ -205,7 +205,7 @@ export default function Financials({
     if (shown.length === 0) return null;
 
     return (
-        <div className="mb-3 border-b border-[#333] pb-1 text-[12px]">
+        <div className="mb-3 border-b border-ink/15 pb-1 text-[12px]">
             {shown.map((measure) => (
                 <MiniChart
                     key={measure.key}

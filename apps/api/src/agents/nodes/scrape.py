@@ -54,6 +54,11 @@ async def scrape(
                     "metadata": result.metadata,
                 },
             )
+            if dumped["sources"] and ctx.keep_sources:
+                try:
+                    await ctx.keep_sources(dumped["sources"])
+                except Exception:  # a review later reads less; the search goes on
+                    log.warning("could not keep the source texts of %s", name, exc_info=True)
             if dumped["entities"] or dumped["claims"] or dumped["sources"]:
                 await ctx.emit(
                     EventType.GRAPH_PATCH,

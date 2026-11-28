@@ -27,6 +27,9 @@ dependencies = [
 anthropic = ["langchain-anthropic"]
 openai = ["langchain-openai"]
 ollama = ["langchain-ollama"]
+groq = [
+    "langchain-groq>=1.2.1",
+]
 
 [project.scripts]
 api = "api:main"

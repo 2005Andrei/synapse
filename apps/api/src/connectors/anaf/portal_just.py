@@ -139,6 +139,12 @@ class PortalJustScraper(BaseScraper):
                 first_hearing=dosar["data"],
                 hearings=len(dosar["sedinte"]),
                 parties=len(dosar["parti"]),
+                # The browser gets 280 characters of the source text; these are
+                # what the case window and its link previews show instead.
+                party_list=_party_list(dosar["parti"], terms),
+                hearing_list=_hearing_list(dosar["sedinte"]),
+                last_hearing=max((s["data"] for s in dosar["sedinte"]), default=None),
+                portal_url=PORTAL_SEARCH_URL,
             )
 
             # Parties that match the query first, so the cap never drops them.
@@ -201,6 +207,38 @@ def _predicate(calitate: str) -> Predicate | str:
         if any(marker in role for marker in markers):
             return predicate
     return "Party_To"
+
+
+MAX_LISTED_PARTIES = 40
+MAX_LISTED_HEARINGS = 15
+_SOLUTION_CHARS = 500
+
+
+def _party_list(parti: list[dict], terms: list[str]) -> list[dict]:
+    """Every party as the clerk recorded it, the searched name first."""
+    ordered = sorted(parti, key=lambda p: not _matches(p["nume"], terms))
+    return [
+        {"name": split_party(p["nume"]).name, "role": p["calitate"], "raw": p["nume"]}
+        for p in ordered[:MAX_LISTED_PARTIES]
+    ]
+
+
+def _hearing_list(sedinte: list[dict]) -> list[dict]:
+    """Hearings, latest first, with the ruling cut to a readable length."""
+    latest = sorted(sedinte, key=lambda s: (s["data"], s["ora"]), reverse=True)
+    return [
+        {
+            "date": s["data"],
+            "time": s["ora"] if s["ora"] != "N/A" else None,
+            "panel": s["complet"] if s["complet"] != "N/A" else None,
+            "ruling": _cut(s["solutie"]) if s["solutie"] != "N/A" else None,
+        }
+        for s in latest[:MAX_LISTED_HEARINGS]
+    ]
+
+
+def _cut(text: str) -> str:
+    return text if len(text) <= _SOLUTION_CHARS else text[: _SOLUTION_CHARS - 1].rstrip() + "…"
 
 
 def _describe(dosar: dict) -> str:

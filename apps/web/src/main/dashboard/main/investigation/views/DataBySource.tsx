@@ -127,11 +127,11 @@ export default function DataBySource({ run }: { run: RunState }) {
                             className={cn(
                                 "no-drag flex cursor-pointer items-center justify-between gap-2 rounded border px-2 py-1 text-left",
                                 name === current.name
-                                    ? "border-[#ffd166]/60 bg-[#ffd166]/10 text-white"
-                                    : "border-transparent text-[#aaa] hover:bg-white/5",
+                                    ? "border-gold/60 bg-gold/10 text-ink"
+                                    : "border-transparent text-foreground/70 hover:bg-ink/5",
                                 rows.length === 0 &&
                                     name !== current.name &&
-                                    "text-[#666]",
+                                    "text-foreground/45",
                             )}
                         >
                             <span className="truncate">
@@ -140,9 +140,9 @@ export default function DataBySource({ run }: { run: RunState }) {
                             <span
                                 className={cn(
                                     "shrink-0 tabular-nums",
-                                    pending && "animate-pulse text-[#00d2ff]",
+                                    pending && "animate-pulse text-aqua",
                                     report?.status === "error" &&
-                                        "text-[#f16035]",
+                                        "text-coral",
                                 )}
                             >
                                 {pending
@@ -156,7 +156,7 @@ export default function DataBySource({ run }: { run: RunState }) {
                 })}
             </div>
 
-            <div className="min-h-0 min-w-0 flex-1 overflow-auto [scrollbar-color:#444_transparent] [scrollbar-width:thin]">
+            <div className="min-h-0 min-w-0 flex-1 overflow-auto [scrollbar-color:var(--border)_transparent] [scrollbar-width:thin]">
                 {current.rows.length === 0 ? (
                     <Empty>
                         {current.report?.status === undefined
@@ -168,29 +168,29 @@ export default function DataBySource({ run }: { run: RunState }) {
                 ) : (
                     blocks.map(({ identity, rows }) => (
                         <div key={identity.id} className="mb-3">
-                            <div className="flex items-baseline gap-2 border-y border-[#333] bg-white/[0.04] px-2 py-1.5">
+                            <div className="flex items-baseline gap-2 border-y border-ink/15 bg-ink/[0.04] px-2 py-1.5">
                                 <span
                                     className={cn(
                                         "shrink-0 text-[10px] uppercase tracking-[1px]",
                                         identity.kind === "subject" &&
-                                            "text-[#69ff94]",
+                                            "text-mint",
                                         identity.kind === "similar" &&
-                                            "text-[#ffd166]",
+                                            "text-gold",
                                         identity.kind === "other" &&
-                                            "text-[#888]",
+                                            "text-muted-foreground",
                                     )}
                                 >
                                     {identityLabel(identity)}
                                 </span>
-                                <span className="min-w-0 flex-1 break-words text-white">
+                                <span className="min-w-0 flex-1 break-words text-ink">
                                     {identity.name}
                                     {identity.note && (
-                                        <span className="ml-2 text-[#888]">
+                                        <span className="ml-2 text-muted-foreground">
                                             ({identity.note})
                                         </span>
                                     )}
                                 </span>
-                                <span className="shrink-0 tabular-nums text-[#888]">
+                                <span className="shrink-0 tabular-nums text-muted-foreground">
                                     {rows.length}
                                 </span>
                             </div>
@@ -199,18 +199,18 @@ export default function DataBySource({ run }: { run: RunState }) {
                                     {rows.map((row) => (
                                         <tr
                                             key={row.id}
-                                            className="border-b border-[#2a2a2a] align-top"
+                                            className="border-b border-ink/15 align-top"
                                         >
                                             <td className="w-28 py-2 pr-2">
                                                 <TypeBadge type={row.type} />
                                             </td>
-                                            <td className="break-words py-2 pr-2 text-white">
+                                            <td className="break-words py-2 pr-2 text-ink">
                                                 {row.label}
-                                                <div className="text-[#888] @lg:hidden">
+                                                <div className="text-muted-foreground @lg:hidden">
                                                     {row.summary}
                                                 </div>
                                             </td>
-                                            <td className="hidden w-2/5 break-words py-2 pr-2 text-[#aaa] @lg:table-cell">
+                                            <td className="hidden w-2/5 break-words py-2 pr-2 text-foreground/70 @lg:table-cell">
                                                 {row.summary}
                                             </td>
                                             <td className="w-12 py-2 text-right">

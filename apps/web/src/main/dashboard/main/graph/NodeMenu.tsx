@@ -9,8 +9,19 @@ export type NodeMenuState = {
 
 export const SEARCHABLE = new Set(["Person", "Organization"]);
 
+export type MenuAgents = {
+    picked: boolean;
+    review: () => void;
+    tree: (depth: number) => void;
+    toggle: () => void;
+    neighbours: () => void;
+    chat: () => void;
+};
+
 type Props = {
     menu: NodeMenuState;
+    /** What agents can do with the node; null for sample data. */
+    agents?: MenuAgents | null;
     blocked: string | null;
     status: string | null;
     onSearch: () => void;
@@ -25,6 +36,7 @@ export default function NodeMenu({
     onSearch,
     onDetails,
     onClose,
+    agents,
 }: Props) {
     const ref = useRef<HTMLDivElement>(null);
 
@@ -48,7 +60,7 @@ export default function NodeMenu({
     }, [onClose]);
 
     const item =
-        "block w-full cursor-pointer px-3 py-1.5 text-left hover:bg-white/10 focus:bg-white/10 focus:outline-none disabled:cursor-default disabled:text-[#666] disabled:hover:bg-transparent";
+        "block w-full cursor-pointer px-3 py-1.5 text-left hover:bg-ink/10 focus:bg-ink/10 focus:outline-none disabled:cursor-default disabled:text-foreground/45 disabled:hover:bg-transparent";
     const run = (action: () => void) => () => {
         action();
         onClose();
@@ -62,13 +74,13 @@ export default function NodeMenu({
             // Kept on screen when the node is near the right or bottom edge.
             style={{
                 left: Math.min(menu.x, window.innerWidth - 240),
-                top: Math.min(menu.y, window.innerHeight - 150),
+                top: Math.min(menu.y, window.innerHeight - (agents ? 330 : 150)),
             }}
-            className="fixed z-50 w-56 rounded-md border border-white/20 bg-[rgba(15,15,20,0.96)] py-1 font-mono text-[12px] text-[#ececec] shadow-[0_8px_32px_rgba(0,0,0,0.6)]"
+            className="fixed z-50 w-56 rounded-md border border-ink/20 bg-popover/95 py-1 font-mono text-[12px] text-foreground shadow-[0_8px_32px_rgba(0,0,0,0.6)]"
             onContextMenu={(event) => event.preventDefault()}
         >
             <div
-                className="truncate border-b border-white/10 px-3 pb-1.5 pt-1 text-[10px] uppercase tracking-[1px] text-[#888]"
+                className="truncate border-b border-ink/10 px-3 pb-1.5 pt-1 text-[10px] uppercase tracking-[1px] text-muted-foreground"
                 title={menu.node.label}
             >
                 {menu.node.label}
@@ -82,11 +94,11 @@ export default function NodeMenu({
                     "Look this up in every source; results join this graph"
                 }
                 onClick={run(onSearch)}
-                className={cn(item, "text-[#ffd166]")}
+                className={cn(item, "text-gold")}
             >
                 {status ?? "Search further"}
                 {blocked && (
-                    <span className="block text-[10px] text-[#666]">
+                    <span className="block text-[10px] text-foreground/45">
                         {blocked}
                     </span>
                 )}
@@ -99,6 +111,31 @@ export default function NodeMenu({
             >
                 Open details
             </button>
+            {agents && (
+                <>
+                    <div className="mt-1 border-t border-ink/10 px-3 pt-1.5 pb-0.5 text-[10px] uppercase tracking-[1px] text-muted-foreground">
+                        AI agents
+                    </div>
+                    <button type="button" role="menuitem" onClick={run(agents.review)} className={cn(item, "text-aqua")}>
+                        Review this node
+                    </button>
+                    <button type="button" role="menuitem" onClick={run(() => agents.tree(1))} className={cn(item, "text-mint")}>
+                        Review its tree (1 link)
+                    </button>
+                    <button type="button" role="menuitem" onClick={run(() => agents.tree(2))} className={cn(item, "text-mint")}>
+                        Review its tree (2 links)
+                    </button>
+                    <button type="button" role="menuitem" onClick={run(agents.chat)} className={item}>
+                        Ask the assistant about it
+                    </button>
+                    <button type="button" role="menuitem" onClick={run(agents.toggle)} className={item}>
+                        {agents.picked ? "Remove from selection" : "Add to selection"}
+                    </button>
+                    <button type="button" role="menuitem" onClick={run(agents.neighbours)} className={item}>
+                        Select it and its neighbours
+                    </button>
+                </>
+            )}
             <button
                 type="button"
                 role="menuitem"

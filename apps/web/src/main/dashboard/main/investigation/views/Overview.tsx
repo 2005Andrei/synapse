@@ -22,10 +22,10 @@ function ScraperRow({ report }: { report: ScraperReport }) {
                 <span
                     className={cn(
                         "shrink-0",
-                        running && "animate-pulse text-[#00d2ff]",
-                        report.status === "ok" && "text-[#69ff94]",
-                        report.status === "empty" && "text-[#888]",
-                        report.status === "error" && "text-[#f16035]",
+                        running && "animate-pulse text-aqua",
+                        report.status === "ok" && "text-mint",
+                        report.status === "empty" && "text-muted-foreground",
+                        report.status === "error" && "text-coral",
                     )}
                 >
                     {running
@@ -36,7 +36,7 @@ function ScraperRow({ report }: { report: ScraperReport }) {
                 </span>
             </div>
             {remarks.map((remark) => (
-                <div key={remark} className="pl-3 text-[11px] text-[#888]">
+                <div key={remark} className="pl-3 text-[11px] text-muted-foreground">
                     {remark}
                 </div>
             ))}
@@ -61,25 +61,25 @@ export default function Overview({ run }: { run: RunState }) {
                 <ProgressBar run={run} />
                 <div
                     className={cn(
-                        "mt-1 text-[#aaa]",
-                        run.phase === "failed" && "text-[#f16035]",
+                        "mt-1 text-foreground/70",
+                        run.phase === "failed" && "text-coral",
                     )}
                 >
                     {text}
                 </div>
             </div>
-            <div className="text-[#aaa]">
+            <div className="text-foreground/70">
                 {Object.keys(run.entities).length} entities ·{" "}
                 {Object.keys(run.claims).length} claims ·{" "}
                 {Object.keys(run.sources).length} sources
             </div>
             {run.llm && (
-                <div className="text-[#aaa]" title={run.llm.problem ?? undefined}>
+                <div className="text-foreground/70" title={run.llm.problem ?? undefined}>
                     AI:{" "}
                     {run.llm.ready ? (
-                        <span className="text-white">{run.llm.model}</span>
+                        <span className="text-ink">{run.llm.model}</span>
                     ) : run.llm.model ? (
-                        <span className="text-[#f16035]">
+                        <span className="text-coral">
                             {run.llm.model} could not be loaded; running without it
                         </span>
                     ) : (
@@ -88,7 +88,7 @@ export default function Overview({ run }: { run: RunState }) {
                 </div>
             )}
             {similar.length > 0 && (
-                <div className="rounded border border-[#ffd166]/40 bg-[#ffd166]/5 px-3 py-2 text-[#ffd166]">
+                <div className="rounded border border-gold/40 bg-gold/5 px-3 py-2 text-gold">
                     {similar.length} similar name{similar.length > 1 ? "s" : ""}{" "}
                     found (
                     {similar
@@ -115,8 +115,8 @@ export default function Overview({ run }: { run: RunState }) {
                             <span
                                 className={
                                     stage.durationMs === null
-                                        ? "animate-pulse text-[#00d2ff]"
-                                        : "text-[#888]"
+                                        ? "animate-pulse text-aqua"
+                                        : "text-muted-foreground"
                                 }
                             >
                                 {stage.durationMs === null

@@ -105,7 +105,7 @@ export default function Sidebar() {
                 <SidebarLinks data={links} />
             </div>
             <RunCards />
-            <SnapToggle className="mt-4 shrink-0 px-2 text-white" />
+            <SnapToggle className="mt-4 shrink-0 px-2 text-ink" />
             {showSettings && <Settings onClose={closeSettings} />}
         </div>
     );

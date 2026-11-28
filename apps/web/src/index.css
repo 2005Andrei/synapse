@@ -65,7 +65,23 @@
   --sidebar-accent: oklch(0.97 0 0);
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0)
+  --sidebar-ring: oklch(0.708 0 0);
+
+  /* Synapse: "ink" is what overlays, hairlines and text are mixed from
+     (white on the dark theme, near-black on the light one), and the signal
+     colours are darker here so they stay readable on paper. */
+  --ink: #15171c;
+  --gold: #a86f00;
+  --mint: #12813a;
+  --coral: #c4421b;
+  --aqua: #0a76a3;
+  --rose: #b8323b;
+  --e-person: #c74a22;
+  --e-org: #2563c9;
+  --e-doc: #9a6a00;
+  --e-geo: #178a45;
+  --e-digital: #6d4ac4;
+  --canvas-ink: 21, 23, 28;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -181,6 +197,12 @@ code {
   --color-card: var(--card);
   --color-foreground: var(--foreground);
   --color-background: var(--background);
+  --color-ink: var(--ink);
+  --color-gold: var(--gold);
+  --color-mint: var(--mint);
+  --color-coral: var(--coral);
+  --color-aqua: var(--aqua);
+  --color-rose: var(--rose);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -190,7 +212,33 @@ code {
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+.light {
+  color-scheme: light;
+  --bg: #f6f5f2;
+  --text: #3d3f45;
+  --background: #f6f5f2;
+  --card: #ffffff;
+  --popover: #ffffff;
+  --border: oklch(0.145 0 0 / 12%);
+  --input: oklch(0.145 0 0 / 15%);
+  --muted-foreground: oklch(0.47 0 0);
+}
+
 .dark {
+  color-scheme: dark;
+  --bg: oklch(0.145 0 0);
+  --ink: #ffffff;
+  --gold: #ffd166;
+  --mint: #69ff94;
+  --coral: #f16035;
+  --aqua: #00d2ff;
+  --rose: #e66767;
+  --e-person: #f16035;
+  --e-org: #529af3;
+  --e-doc: #ffd166;
+  --e-geo: #69ff94;
+  --e-digital: #a581e7;
+  --canvas-ink: 255, 255, 255;
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.205 0 0);

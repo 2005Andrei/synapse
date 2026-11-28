@@ -95,7 +95,9 @@ function getLabel(node) {
     return labelCache.get(node.id);
 }
 
-export function createNodeObject(node, isSelected, isHovered) {
+const PICKED = "#a581e7"; // picked for the agents (Ctrl / Shift-click)
+
+export function createNodeObject(node, isSelected, isHovered, isPicked = false) {
     const state = isSelected ? "selected" : isHovered ? "hover" : "idle";
     const st = STYLE[state];
 
@@ -120,7 +122,14 @@ export function createNodeObject(node, isSelected, isHovered) {
         group.add(ring);
     }
 
-    if (isHovered || isSelected) {
+    if (isPicked) {
+        const mark = new THREE.Sprite(getMaterial("ring", PICKED, 1));
+        mark.scale.setScalar((radius + RING_GAP * 2.2) * 2);
+        mark.raycast = noRaycast;
+        group.add(mark);
+    }
+
+    if (isHovered || isSelected || isPicked) {
         const label = getLabel(node);
         label.position.set(0, -(radius + RING_GAP + 4), 0);
         group.add(label);
